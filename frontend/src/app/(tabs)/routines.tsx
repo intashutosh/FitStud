@@ -7,10 +7,9 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
-  TextInput,
   View,
 } from 'react-native';
+import { Text, TextInput } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 
@@ -26,6 +25,7 @@ import {
   createRoutine,
   deleteRoutine,
   getMyRoutines,
+  getRoutineDetails
 } from '@/api/routine.api';
 import {
   getOngoingWorkouts,
@@ -66,6 +66,7 @@ export default function RoutinesScreen() {
   const [startingId, setStartingId] = useState<string | null>(null);
 
   // Routine modal & search state
+  const [exerciseMap, setExerciseMap] = useState<Record<string, string[]>>({});
   const [modalVisible, setModalVisible] = useState(false);
   const [creating, setCreating] = useState(false);
   const [routineName, setRoutineName] = useState('');
@@ -90,6 +91,25 @@ export default function RoutinesScreen() {
       setRoutines(routineData);
       setOngoing(ongoingData);
       setFolders(folderData);
+      // Load exercise names for the cards in the background
+Promise.all(
+  routineData.map(async (routine) => {
+    try {
+      const details = await getRoutineDetails(routine.id);
+      const names = [...details.exercises]
+        .sort((a, b) => a.position - b.position)
+        .map((e) => e.exerciseName);
+      return [routine.id, names] as const;
+    } catch {
+      return null;
+    }
+  })
+).then((entries) => {
+  const valid = entries.filter(
+    (e): e is readonly [string, string[]] => e !== null
+  );
+  setExerciseMap(Object.fromEntries(valid));
+});
     } catch (error: any) {
       console.error(
         'Workout screen loading failed:',
@@ -204,10 +224,27 @@ export default function RoutinesScreen() {
 
     try {
       setCreating(true);
+      
+
       const created = await createRoutine({
-        name,
-        description: description.trim() || undefined,
-      });
+  name,
+  description: description.trim() || undefined,
+});
+
+// If a folder is selected, put the new routine in that folder too.
+// It still shows under "My Routines", which lists everything.
+if (selectedFolderId !== 'MY_ROUTINES') {
+  try {
+    await moveRoutineToFolder(created.id, { folderId: selectedFolderId });
+  } catch {
+    Alert.alert(
+      'Routine created',
+      'It was created, but could not be added to the folder. You can move it from the ••• menu.'
+    );
+  }
+}
+
+setModalVisible(false);
 
       setModalVisible(false);
       setRoutineName('');
@@ -403,20 +440,21 @@ export default function RoutinesScreen() {
   };
 
   // Renderers
-  const renderRoutine = ({
-    item,
-    index,
-  }: {
-    item: RoutineResponse;
-    index: number;
-  }) => (
+  const renderRoutine = ({ item }: { item: RoutineResponse }) => {
+  const names = exerciseMap[item.id];
+  const exerciseText =
+    names === undefined
+      ? ' '
+      : names.length > 0
+        ? names.join(', ')
+        : 'No exercises yet';
+
+  return (
     <Pressable style={styles.routineCard} onPress={() => openRoutine(item)}>
-      <View style={styles.routineTop}>
-        <View style={styles.routineNumber}>
-          <Text style={styles.routineNumberText}>
-            {String(index + 1).padStart(2, '0')}
-          </Text>
-        </View>
+      <View style={styles.routineHeader}>
+        <Text style={styles.routineName} numberOfLines={1}>
+          {item.name}
+        </Text>
 
         <Pressable
           hitSlop={12}
@@ -426,37 +464,32 @@ export default function RoutinesScreen() {
           <Text style={styles.moreText}>•••</Text>
         </Pressable>
       </View>
-
-      <Text style={styles.routineName}>{item.name}</Text>
-
+      {!!item.description && (
       <Text style={styles.routineDescription} numberOfLines={2}>
-        {item.description || 'Your personal workout template'}
+        {item.description}
+      </Text>
+    )}
+      <Text style={styles.routineExercises} numberOfLines={3}>
+        {exerciseText}
       </Text>
 
-      <View style={styles.cardDivider} />
-
-      <View style={styles.routineBottom}>
-        <Pressable onPress={() => openRoutine(item)} style={styles.editButton}>
-          <Text style={styles.editButtonText}>EDIT ROUTINE</Text>
-        </Pressable>
-
-        <Pressable
-          style={[
-            styles.startRoutineButton,
-            startingId !== null && styles.disabled,
-          ]}
-          disabled={startingId !== null || starting}
-          onPress={() => handleStartRoutine(item)}
-        >
-          {startingId === item.id ? (
-            <ActivityIndicator size="small" color="#FFFFFF" />
-          ) : (
-            <Text style={styles.startRoutineText}>START</Text>
-          )}
-        </Pressable>
-      </View>
+      <Pressable
+        style={[
+          styles.startRoutineButton,
+          startingId !== null && styles.disabled,
+        ]}
+        disabled={startingId !== null || starting}
+        onPress={() => handleStartRoutine(item)}
+      >
+        {startingId === item.id ? (
+          <ActivityIndicator size="small" color="#FFFFFF" />
+        ) : (
+          <Text style={styles.startRoutineText}>Start Routine</Text>
+        )}
+      </Pressable>
     </Pressable>
   );
+};
 
   if (loading) {
     return (
@@ -1048,85 +1081,57 @@ const styles = StyleSheet.create({
   },
 
   // Routine cards
-  routineCard: {
-    backgroundColor: C.surface,
-    borderRadius: 12,
-    padding: 15,
-    marginBottom: 12,
-  },
-  routineTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  routineNumber: {
-    width: 34,
-    height: 34,
-    borderRadius: 8,
-    backgroundColor: C.elevated,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  routineNumberText: {
-    color: C.primary,
-    fontSize: 13,
-    fontWeight: '900',
-  },
-  moreButton: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  moreText: {
-    color: C.secondary,
-    fontSize: 18,
-    fontWeight: '900',
-  },
-  routineName: {
-    color: C.text,
-    fontSize: 19,
-    fontWeight: '800',
-    marginTop: 12,
-  },
-  routineDescription: {
-    color: C.secondary,
-    fontSize: 14,
-    lineHeight: 20,
-    marginTop: 5,
-  },
-  cardDivider: {
-    height: 1,
-    backgroundColor: C.border,
-    marginTop: 15,
-    marginBottom: 12,
-  },
-  routineBottom: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  editButton: {
-    paddingVertical: 9,
-    paddingHorizontal: 3,
-  },
-  editButtonText: {
-    color: C.secondary,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.7,
-  },
-  startRoutineButton: {
-    backgroundColor: '#0788F9',
-    borderRadius: 8,
-    minWidth: 105,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  startRoutineText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
-    letterSpacing: 0.5,
-  },
+routineCard: {
+  backgroundColor: C.surface,
+  borderRadius: 12,
+  padding: 16,
+  marginBottom: 12,
+},
+routineHeader: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+},
+routineName: {
+  flex: 1,
+  color: C.text,
+  fontSize: 17,
+  fontWeight: '700',
+  marginRight: 12,
+},
+moreButton: {
+  paddingHorizontal: 4,
+  paddingVertical: 2,
+},
+moreText: {
+  color: C.secondary,
+  fontSize: 16,
+  fontWeight: '700',
+},
+routineExercises: {
+  color: C.secondary,
+  fontSize: 14,
+  lineHeight: 20,
+  marginTop: 6,
+},
+routineDescription: {
+  color: C.text,
+  fontSize: 14,
+  lineHeight: 20,
+  marginTop: 6,
+},
+startRoutineButton: {
+  backgroundColor: '#0788F9',
+  borderRadius: 8,
+  paddingVertical: 11,
+  alignItems: 'center',
+  marginTop: 14,
+},
+startRoutineText: {
+  color: '#FFFFFF',
+  fontSize: 14,
+  fontWeight: '700',
+},
 
   // Empty & footer states
   emptyState: {

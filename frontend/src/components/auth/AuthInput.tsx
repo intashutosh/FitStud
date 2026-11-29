@@ -2,12 +2,11 @@ import { colors } from '@/theme/colors';
 import { useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   Pressable,
   StyleSheet,
   TextInputProps,
 } from 'react-native';
+import { Text, TextInput } from '@/components/app-text';
 
 interface AuthInputProps extends TextInputProps {
   label: string;

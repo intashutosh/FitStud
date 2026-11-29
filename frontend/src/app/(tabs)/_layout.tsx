@@ -1,52 +1,12 @@
-import { colors } from '@/theme/colors';
 import { Tabs, Redirect } from 'expo-router';
+
+import { fonts } from '@/theme/fonts';
+
+import { colors } from '@/theme/colors';
 import { useAuth } from '@/context/AuthContext';
-import { ActivityIndicator, View } from 'react-native';
-
-import {
-  useFonts,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-  Inter_700Bold,
-} from '@expo-google-fonts/inter';
-import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
-
-SplashScreen.preventAutoHideAsync();
 
 export default function TabLayout() {
-  const { user, isLoading } = useAuth();
-
-  const [fontsLoaded, fontError] = useFonts({
-    Inter_400Regular,
-    Inter_500Medium,
-    Inter_600SemiBold,
-    Inter_700Bold,
-  });
-
-  const fontsReady = fontsLoaded || !!fontError;
-
-  useEffect(() => {
-    if (fontsReady && !isLoading) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsReady, isLoading]);
-
-  if (!fontsReady || isLoading) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: colors.background,
-          justifyContent: 'center',
-          alignItems: 'center',
-        }}
-      >
-        <ActivityIndicator color={colors.primary} size="large" />
-      </View>
-    );
-  }
+  const { user } = useAuth();
 
   if (!user) {
     return <Redirect href="/(auth)/login" />;
@@ -59,9 +19,9 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.textSecondary,
         tabBarLabelStyle: {
-          fontFamily: 'Inter_500Medium',
-          fontSize: 11,
-        },
+  fontFamily: fonts.medium,
+  fontSize: 11,
+},
         tabBarStyle: {
           backgroundColor: colors.surfaceTabBar,
           borderTopColor: colors.surfaceSubtle,

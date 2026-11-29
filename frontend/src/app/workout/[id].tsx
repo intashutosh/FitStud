@@ -2,8 +2,6 @@ import { colors } from '@/theme/colors';
 import { useCallback, useEffect, useState } from 'react';
 import {
   View,
-  Text,
-  TextInput,
   ScrollView,
   Pressable,
   StyleSheet,
@@ -13,6 +11,7 @@ import {
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
+import { Text, TextInput } from '@/components/app-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
 import {

@@ -2,7 +2,6 @@ import { colors } from '@/theme/colors';
 import { useCallback, useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   ScrollView,
   Pressable,
@@ -10,6 +9,7 @@ import {
   RefreshControl,
   Alert,
 } from 'react-native';
+import { Text } from '@/components/app-text';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { useAuth } from '@/context/AuthContext';

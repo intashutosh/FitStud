@@ -13,6 +13,7 @@ public class RoutineMapper {
     public RoutineResponse toRoutineResponse(Routine routine) {
         return new RoutineResponse(
                 routine.getId(),
+                routine.getFolder() != null ? routine.getFolder().getId() : null,
                 routine.getName(),
                 routine.getDescription(),
                 routine.getCreatedAt(),

@@ -7,9 +7,9 @@ import {
   Pressable,
   RefreshControl,
   StyleSheet,
-  Text,
   View,
 } from 'react-native';
+import { Text } from '@/components/app-text';
 import { useFocusEffect, useRouter } from 'expo-router';
 
 import { getWorkoutHistory } from '@/api/workout.api';

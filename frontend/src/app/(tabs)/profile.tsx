@@ -1,4 +1,4 @@
-
+import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -8,17 +8,17 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
-  TextInput,
   TouchableOpacity,
   View,
   KeyboardAvoidingView,
 } from 'react-native';
+import { Text, TextInput } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import api from '@/api/client';
 import { getWorkoutHistory } from '@/api/workout.api';
 import { useAuth } from '@/context/AuthContext';
 import { WorkoutResponse } from '@/types/workout';
+import WorkoutCalendar from '@/components/WorkoutCalendar';
 
 interface UserProfile {
   id: string;
@@ -37,6 +37,8 @@ export default function ProfileScreen() {
   const [workouts, setWorkouts] = useState<WorkoutResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const router = useRouter();
 
   const [editVisible, setEditVisible] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -162,6 +164,59 @@ export default function ProfileScreen() {
     ? profile.displayName.trim().charAt(0).toUpperCase()
     : '?';
 
+    const recentWorkouts = [...workouts]
+  .sort(
+    (a, b) =>
+      new Date(b.startedAt).getTime() -
+      new Date(a.startedAt).getTime()
+  )
+  .slice(0, 5);
+
+const formatWorkoutDate = (date: string) =>
+  new Date(date).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+const formatDuration = (seconds: number | null) => {
+  if (seconds == null) return '--';
+
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
+};
+const getLocalDateKey = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  date.setDate(date.getDate() - (6 - index));
+
+  return {
+    date,
+    key: getLocalDateKey(date),
+    label: date.toLocaleDateString('en-IN', { weekday: 'short' }).slice(0, 2),
+  };
+});
+
+const workoutDates = new Set(
+  workouts.map((workout) =>
+    getLocalDateKey(new Date(workout.startedAt))
+  )
+);
+
+const activeDays = lastSevenDays.filter((day) =>
+  workoutDates.has(day.key)
+).length;
+
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer}>
@@ -247,6 +302,125 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
+
+        <View style={styles.consistencySection}>
+  <View style={styles.consistencyHeader}>
+    <View>
+      <Text style={styles.sectionTitle}>WEEKLY CONSISTENCY</Text>
+      <Text style={styles.consistencySubtitle}>
+        {activeDays}/7 days active
+      </Text>
+    </View>
+
+    <Text style={styles.consistencyPercentage}>
+      {Math.round((activeDays / 7) * 100)}%
+    </Text>
+  </View>
+
+  <View style={styles.activityDays}>
+    {lastSevenDays.map((day) => {
+      const isActive = workoutDates.has(day.key);
+
+      return (
+        <View key={day.key} style={styles.activityDay}>
+          <View
+            style={[
+              styles.activityDot,
+              isActive && styles.activityDotActive,
+            ]}
+          >
+            {isActive && (
+              <Text style={styles.activityCheck}>✓</Text>
+            )}
+          </View>
+
+          <Text style={styles.activityDayLabel}>
+            {day.label}
+          </Text>
+        </View>
+      );
+    })}
+  </View>
+</View>
+
+        {/* Monthly Workout Calendar */}
+        <View style={styles.section}>
+          <WorkoutCalendar
+            workouts={workouts}
+            onWorkoutPress={(workoutId: string) =>
+              router.push({
+                pathname: '/workout/[id]',
+                params: { id: workoutId },
+              })
+            }
+          />
+        </View>
+
+        {/* Recent Workout History */}
+<View style={styles.section}>
+  <View style={styles.historyHeader}>
+    <Text style={styles.sectionTitle}>RECENT WORKOUTS</Text>
+
+    <TouchableOpacity
+      onPress={() => router.push('/(tabs)/history')}
+    >
+      <Text style={styles.viewAllText}>VIEW ALL →</Text>
+    </TouchableOpacity>
+  </View>
+
+  {recentWorkouts.length === 0 ? (
+    <View style={styles.emptyHistory}>
+      <Text style={styles.emptyHistoryTitle}>
+        Your training journey starts here
+      </Text>
+      <Text style={styles.emptyHistoryDescription}>
+        Complete your first workout to see your training history.
+      </Text>
+    </View>
+  ) : (
+    recentWorkouts.map((workout) => (
+      <TouchableOpacity
+        key={workout.id}
+        style={styles.historyCard}
+        activeOpacity={0.8}
+        onPress={() =>
+          router.push({
+            pathname: '/workout/[id]',
+            params: { id: workout.id },
+          })
+        }
+      >
+        <View style={styles.historyCardTop}>
+          <Text style={styles.historyDate}>
+            {formatWorkoutDate(workout.startedAt)}
+          </Text>
+
+          <Text style={styles.completedLabel}>COMPLETED</Text>
+        </View>
+
+        <Text style={styles.historyWorkoutTitle}>
+          {workout.sourceRoutineId
+            ? 'Routine Workout'
+            : 'Empty Workout'}
+        </Text>
+
+        <View style={styles.historyMetrics}>
+          <Text style={styles.historyMetric}>
+            {workout.totalSets} sets
+          </Text>
+
+          <Text style={styles.historyMetric}>
+            {Math.round(workout.totalVolumeKg).toLocaleString()} kg
+          </Text>
+
+          <Text style={styles.historyMetric}>
+            {formatDuration(workout.durationSeconds)}
+          </Text>
+        </View>
+      </TouchableOpacity>
+    ))
+  )}
+</View>
 
         {/* Account information */}
         <View style={styles.section}>
@@ -377,6 +551,66 @@ const styles = StyleSheet.create({
     fontWeight: '900',
     letterSpacing: 2,
   },
+  consistencySection: {
+  backgroundColor: '#1B1B1B',
+  borderRadius: 16,
+  padding: 16,
+  marginTop: 20,
+},
+
+consistencyHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+},
+
+consistencySubtitle: {
+  color: '#929292',
+  fontSize: 13,
+  marginTop: 5,
+},
+
+consistencyPercentage: {
+  color: '#579BFF',
+  fontSize: 22,
+  fontWeight: '700',
+},
+
+activityDays: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  marginTop: 20,
+},
+
+activityDay: {
+  alignItems: 'center',
+  gap: 8,
+},
+
+activityDot: {
+  width: 30,
+  height: 30,
+  borderRadius: 15,
+  backgroundColor: '#303030',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+activityDotActive: {
+  backgroundColor: '#579BFF',
+},
+
+activityCheck: {
+  color: '#FFFFFF',
+  fontSize: 15,
+  fontWeight: '700',
+},
+
+activityDayLabel: {
+  color: '#929292',
+  fontSize: 11,
+  fontWeight: '500',
+},
   logoutText: {
     color: '#E47777',
     fontSize: 11,
@@ -456,6 +690,82 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
   },
+
+  historyHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+},
+
+viewAllText: {
+  color: '#579BFF',
+  fontSize: 10,
+  fontWeight: '900',
+  letterSpacing: 0.8,
+},
+
+historyCard: {
+  backgroundColor: '#1B1B1B',
+  borderRadius: 12,
+  padding: 15,
+  marginBottom: 10,
+},
+
+historyCardTop: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+},
+
+historyDate: {
+  color: '#929292',
+  fontSize: 12,
+},
+
+completedLabel: {
+  color: '#48C78E',
+  fontSize: 9,
+  fontWeight: '900',
+  letterSpacing: 0.8,
+},
+
+historyWorkoutTitle: {
+  color: '#FFFFFF',
+  fontSize: 16,
+  fontWeight: '800',
+  marginTop: 12,
+},
+
+historyMetrics: {
+  flexDirection: 'row',
+  gap: 18,
+  marginTop: 12,
+},
+
+historyMetric: {
+  color: '#929292',
+  fontSize: 12,
+  fontWeight: '600',
+},
+
+emptyHistory: {
+  backgroundColor: '#1B1B1B',
+  borderRadius: 12,
+  padding: 20,
+},
+
+emptyHistoryTitle: {
+  color: '#FFFFFF',
+  fontSize: 14,
+  fontWeight: '700',
+},
+
+emptyHistoryDescription: {
+  color: '#929292',
+  fontSize: 12,
+  lineHeight: 19,
+  marginTop: 7,
+}, 
   statCard: {
     flex: 1,
     backgroundColor: '#1B1B1B',

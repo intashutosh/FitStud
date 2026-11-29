@@ -2,7 +2,6 @@ import { colors } from '@/theme/colors';
 import { useState } from 'react';
 import {
   View,
-  Text,
   StyleSheet,
   Pressable,
   KeyboardAvoidingView,
@@ -11,6 +10,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
+import { Text } from '@/components/app-text';
 import { Link, Redirect, useRouter } from 'expo-router';
 
 import AuthInput from '@/components/auth/AuthInput';

@@ -397,7 +397,13 @@ export default function RoutineBuilderScreen() {
 
               <Pressable
                 style={styles.addExerciseButton}
-                onPress={() => setAddModalVisible(true)}
+                onPress={() => router.push({
+                  pathname: '/exercises' as any,
+                  params: {
+                    mode: 'routine',
+                    routineId: id,
+                  },
+                })}
               >
                 <Text style={styles.addExerciseButtonText}>＋ Add</Text>
               </Pressable>

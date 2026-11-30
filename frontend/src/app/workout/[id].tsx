@@ -15,6 +15,8 @@ import {
 import { Text, TextInput } from '@/components/app-text';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 
+import { useFocusEffect } from 'expo-router';
+
 import {
   getWorkoutDetails,
   addWorkoutExercise,
@@ -104,9 +106,11 @@ export default function ActiveWorkoutScreen() {
     }
   }, [id]);
 
-  useEffect(() => {
+ useFocusEffect(
+  useCallback(() => {
     loadWorkout();
-  }, [loadWorkout]);
+  }, [loadWorkout]),
+);
 
   async function refreshWorkout() {
     const data = await getWorkoutDetails(id);
@@ -125,6 +129,7 @@ export default function ActiveWorkoutScreen() {
 
     setSetValues(values);
   }
+
 
   async function handleAddExercise(exercise: ExerciseResponse) {
     if (!workout) return;
@@ -551,7 +556,13 @@ async function handleDeleteExercise(workoutExerciseId: string) {
   <>
     <Pressable
       style={styles.addExerciseButton}
-      onPress={() => setExerciseModal(true)}
+      onPress={() => router.push({
+  pathname: '/exercises',
+  params: {
+    mode: 'workout',
+    workoutId: id,
+  },
+})}
     >
       <Text style={styles.addExerciseText}>+ ADD EXERCISE</Text>
     </Pressable>

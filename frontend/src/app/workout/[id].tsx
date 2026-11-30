@@ -1,3 +1,4 @@
+import ExerciseImage from '@/components/ExerciseImage';
 import { colors } from '@/theme/colors';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -328,6 +329,8 @@ async function handleDeleteExercise(workoutExerciseId: string) {
     exercise.name.toLowerCase().includes(search.toLowerCase())
   );
 
+  const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+
   if (loading || !workout) {
     return (
       <View style={styles.loading}>
@@ -402,24 +405,24 @@ async function handleDeleteExercise(workoutExerciseId: string) {
           return (
             <View key={exercise.id} style={styles.exerciseCard}>
               <View style={styles.exerciseHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.exerciseName}>
-                    {exercise.exerciseName}
-                  </Text>
+  <ExerciseImage
+    repdbId={exerciseById.get(exercise.exerciseId)?.repdbId}
+    size={58}
+  />
 
-                  <Text style={styles.exerciseSub}>
-                    {item.sets.length} sets
-                  </Text>
-                </View>
+  <View style={styles.exerciseInfo}>
+    <Pressable onPress={() => router.push(`/exercise/${exercise.exerciseId}`)} hitSlop={6}>
+      <Text style={styles.exerciseName}>{exercise.exerciseName}</Text>
+    </Pressable>
+    <Text style={styles.exerciseSub}>{item.sets.length} sets</Text>
+  </View>
 
-                {!isCompleted && (
-  <Pressable
-    onPress={() => handleDeleteExercise(exercise.id)}
-  >
-    <Text style={styles.removeText}>REMOVE</Text>
-  </Pressable>
-)}
-              </View>
+  {!isCompleted && (
+    <Pressable onPress={() => handleDeleteExercise(exercise.id)}>
+      <Text style={styles.removeText}>REMOVE</Text>
+    </Pressable>
+  )}
+</View>
 
               {previousSets.length > 0 && (
                 <View style={styles.previousCard}>
@@ -595,28 +598,35 @@ async function handleDeleteExercise(workoutExerciseId: string) {
 
               return (
                 <Pressable
-                  key={exercise.id}
-                  style={styles.exerciseOption}
-                  disabled={alreadyAdded || busy}
-                  onPress={() => handleAddExercise(exercise)}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.optionName}>
-                      {exercise.name}
-                    </Text>
+  key={exercise.id}
+  style={styles.exerciseOption}
+  disabled={alreadyAdded || busy}
+  onPress={() => handleAddExercise(exercise)}
+>
+  <ExerciseImage repdbId={exercise.repdbId} size={52} />
 
-                    <Text style={styles.optionSub}>
-                      {exercise.muscleGroup || 'Exercise'}
-                      {exercise.equipment
-                        ? ` · ${exercise.equipment}`
-                        : ''}
-                    </Text>
-                  </View>
+  <View style={styles.exerciseInfo}>
+    <Text style={styles.optionName}>{exercise.name}</Text>
 
-                  <Text style={styles.optionAction}>
-                    {alreadyAdded ? 'ADDED' : '+ ADD'}
-                  </Text>
-                </Pressable>
+    <Text style={styles.optionSub}>
+      {exercise.muscleGroup || 'Exercise'}
+      {exercise.equipment ? ` · ${exercise.equipment}` : ''}
+    </Text>
+
+    {(exercise.primaryMuscles?.length ?? 0) > 0 && (
+      <Text style={styles.optionSub}>
+        Primary:{' '}
+        {(exercise.primaryMuscles ?? [])
+          .map((m) => m.replace(/_/g, ' '))
+          .join(', ')}
+      </Text>
+    )}
+  </View>
+
+  <Text style={styles.optionAction}>
+    {alreadyAdded ? 'ADDED' : '+ ADD'}
+  </Text>
+</Pressable>
               );
             })}
 
@@ -688,6 +698,7 @@ const styles = StyleSheet.create({
     marginBottom: 15,
   },
   exerciseName: { color: colors.text, fontSize: 17, fontWeight: '800' },
+  exerciseInfo: { flex: 1, marginLeft: 12 },
   exerciseSub: { color: colors.textSecondary, fontSize: 11, marginTop: 5 },
   removeText: {
     color: colors.danger,

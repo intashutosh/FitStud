@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -18,7 +18,6 @@ import api from '@/api/client';
 import { getWorkoutHistory } from '@/api/workout.api';
 import { useAuth } from '@/context/AuthContext';
 import { WorkoutResponse } from '@/types/workout';
-import WorkoutCalendar from '@/components/WorkoutCalendar';
 
 interface UserProfile {
   id: string;
@@ -30,16 +29,20 @@ interface UserProfile {
   createdAt: string;
 }
 
+type Metric = 'DURATION' | 'VOLUME';
+
+const BLUE = '#579BFF';
+const MUTED = '#929292';
+
 export default function ProfileScreen() {
   const { signOut } = useAuth();
+  const router = useRouter();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [workouts, setWorkouts] = useState<WorkoutResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-
-  const router = useRouter();
-
+  const [metric, setMetric] = useState<Metric>('DURATION');
   const [editVisible, setEditVisible] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editName, setEditName] = useState('');
@@ -52,16 +55,10 @@ export default function ProfileScreen() {
         api.get<UserProfile>('/users/me'),
         getWorkoutHistory(),
       ]);
-
       setProfile(profileResponse.data);
-      setWorkouts(
-        workoutResponse.filter((workout) => workout.status === 'COMPLETED')
-      );
+      setWorkouts(workoutResponse.filter((w) => w.status === 'COMPLETED'));
     } catch (error: any) {
-      Alert.alert(
-        'Unable to load profile',
-        error?.response?.data?.message || 'Please try again.'
-      );
+      Alert.alert('Unable to load profile', error?.response?.data?.message || 'Please try again.');
     }
   }, []);
 
@@ -71,7 +68,6 @@ export default function ProfileScreen() {
       await loadProfile();
       setLoading(false);
     };
-
     load();
   }, [loadProfile]);
 
@@ -83,7 +79,6 @@ export default function ProfileScreen() {
 
   const openEditModal = () => {
     if (!profile) return;
-
     setEditName(profile.displayName);
     setEditUsername(profile.username);
     setEditBio(profile.bio || '');
@@ -99,15 +94,10 @@ export default function ProfileScreen() {
       Alert.alert('Invalid details', 'Name and username are required.');
       return;
     }
-
     if (!/^[A-Za-z0-9_]{3,30}$/.test(username)) {
-      Alert.alert(
-        'Invalid username',
-        'Username must be 3–30 characters and contain only letters, numbers, and underscores.'
-      );
+      Alert.alert('Invalid username', 'Use 3–30 letters, numbers, or underscores.');
       return;
     }
-
     if (bio.length > 300) {
       Alert.alert('Bio too long', 'Your bio cannot exceed 300 characters.');
       return;
@@ -115,119 +105,90 @@ export default function ProfileScreen() {
 
     try {
       setSaving(true);
-
       const response = await api.put<UserProfile>('/users/me', {
-        displayName,
-        username,
-        bio: bio || null,
+        displayName, username, bio: bio || null,
       });
-
       setProfile(response.data);
       setEditVisible(false);
       Alert.alert('Success', 'Your profile has been updated.');
     } catch (error: any) {
-      Alert.alert(
-        'Update failed',
-        error?.response?.data?.message || 'Could not update your profile.'
-      );
+      Alert.alert('Update failed', error?.response?.data?.message || 'Could not update your profile.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleLogout = () => {
-    Alert.alert(
-      'Log out',
-      'Are you sure you want to log out of FitStud?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Log out',
-          style: 'destructive',
-          onPress: () => signOut(),
-        },
-      ]
-    );
+    Alert.alert('Log out', 'Are you sure you want to log out of FitStud?', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Log out', style: 'destructive', onPress: () => signOut() },
+    ]);
   };
 
-  const totalVolume = workouts.reduce(
-    (total, workout) => total + (workout.totalVolumeKg || 0),
-    0
+  const initials = profile?.displayName?.trim().charAt(0).toUpperCase() || '?';
+  const recentWorkouts = useMemo(
+    () => [...workouts].sort((a, b) =>
+      new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+    ).slice(0, 5),
+    [workouts]
   );
 
-  const totalSets = workouts.reduce(
-    (total, workout) => total + (workout.totalSets || 0),
-    0
-  );
+  const thisWeekDuration = workouts
+    .filter((w) => {
+      const d = new Date(w.startedAt);
+      const now = new Date();
+      const start = new Date(now);
+      start.setDate(now.getDate() - 6);
+      start.setHours(0, 0, 0, 0);
+      return d >= start && d <= now;
+    })
+    .reduce((sum, w) => sum + (w.durationSeconds || 0), 0);
 
-  const initials = profile?.displayName
-    ? profile.displayName.trim().charAt(0).toUpperCase()
-    : '?';
+  const chartData = useMemo(() => {
+    const now = new Date();
+    return Array.from({ length: 6 }, (_, index) => {
+      const month = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+      const value = workouts
+        .filter((w) => {
+          const d = new Date(w.startedAt);
+          return d.getFullYear() === month.getFullYear() && d.getMonth() === month.getMonth();
+        })
+        .reduce((sum, w) => sum + (
+          metric === 'DURATION' ? (w.durationSeconds || 0) / 3600 : (w.totalVolumeKg || 0) / 1000
+        ), 0);
+      return {
+        label: month.toLocaleDateString('en-IN', { month: 'short' }),
+        value,
+      };
+    });
+  }, [workouts, metric]);
 
-    const recentWorkouts = [...workouts]
-  .sort(
-    (a, b) =>
-      new Date(b.startedAt).getTime() -
-      new Date(a.startedAt).getTime()
-  )
-  .slice(0, 5);
+  const maxChartValue = Math.max(...chartData.map((d) => d.value), 1);
+  const totalVolume = workouts.reduce((sum, w) => sum + (w.totalVolumeKg || 0), 0);
+  const totalSets = workouts.reduce((sum, w) => sum + (w.totalSets || 0), 0);
 
-const formatWorkoutDate = (date: string) =>
-  new Date(date).toLocaleDateString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
+  const formatDuration = (seconds: number | null) => {
+    if (seconds == null) return '--';
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    return hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
+  };
+
+  const formatDate = (value: string) => new Date(value).toLocaleDateString('en-IN', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric',
   });
 
-const formatDuration = (seconds: number | null) => {
-  if (seconds == null) return '--';
-
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes} min`;
-};
-const getLocalDateKey = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-};
-
-const lastSevenDays = Array.from({ length: 7 }, (_, index) => {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - (6 - index));
-
-  return {
-    date,
-    key: getLocalDateKey(date),
-    label: date.toLocaleDateString('en-IN', { weekday: 'short' }).slice(0, 2),
+  const comingSoon = (name: string) => {
+    Alert.alert(name, 'This section is next on our FitStud roadmap. We will connect it to real data before enabling it.');
   };
-});
-
-const workoutDates = new Set(
-  workouts.map((workout) =>
-    getLocalDateKey(new Date(workout.startedAt))
-  )
-);
-
-const activeDays = lastSevenDays.filter((day) =>
-  workoutDates.has(day.key)
-).length;
 
   if (loading) {
-    return (
-      <SafeAreaView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#579BFF" />
-      </SafeAreaView>
-    );
+    return <SafeAreaView style={styles.loading}><ActivityIndicator size="large" color={BLUE} /></SafeAreaView>;
   }
 
   if (!profile) {
     return (
-      <SafeAreaView style={styles.loadingContainer}>
+      <SafeAreaView style={styles.loading}>
         <Text style={styles.errorText}>Unable to load your profile.</Text>
         <TouchableOpacity style={styles.retryButton} onPress={loadProfile}>
           <Text style={styles.retryText}>Try again</Text>
@@ -240,284 +201,147 @@ const activeDays = lastSevenDays.filter((day) =>
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor="#579BFF"
-          />
-        }
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BLUE} />}
       >
-        <View style={styles.header}>
-          <Text style={styles.headerTitle}>PROFILE</Text>
-          <TouchableOpacity onPress={handleLogout}>
-            <Text style={styles.logoutText}>LOG OUT</Text>
-          </TouchableOpacity>
+        <View style={styles.topBar}>
+          <Text style={styles.usernameTitle}>{profile.username}</Text>
+          <View style={styles.topActions}>
+            <TouchableOpacity onPress={openEditModal} style={styles.iconButton}>
+              <Text style={styles.iconText}>✎</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => comingSoon('Share profile')} style={styles.iconButton}>
+              <Text style={styles.iconText}>↗</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={handleLogout} style={styles.iconButton}>
+              <Text style={styles.iconText}>⚙</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Profile information */}
-        <View style={styles.profileSection}>
+        <View style={styles.identityRow}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{initials}</Text>
           </View>
-
-          <Text style={styles.displayName}>{profile.displayName}</Text>
-          <Text style={styles.username}>@{profile.username}</Text>
-
-          <Text style={styles.bio}>
-            {profile.bio || 'No bio added yet.'}
-          </Text>
-
-          <Text style={styles.email}>{profile.email}</Text>
-
-          <TouchableOpacity
-            style={styles.editButton}
-            onPress={openEditModal}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.editButtonText}>EDIT PROFILE</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Statistics */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>YOUR ACTIVITY</Text>
-
-          <View style={styles.statsGrid}>
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{workouts.length}</Text>
-              <Text style={styles.statLabel}>WORKOUTS</Text>
-            </View>
-
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>{totalSets}</Text>
-              <Text style={styles.statLabel}>TOTAL SETS</Text>
-            </View>
-
-            <View style={styles.statCard}>
-              <Text style={styles.statValue}>
-                {Math.round(totalVolume).toLocaleString()}
-              </Text>
-              <Text style={styles.statLabel}>VOLUME (KG)</Text>
-            </View>
+          <View style={styles.identityDetails}>
+            <Text style={styles.displayName}>{profile.displayName}</Text>
+            <Text style={styles.bio} numberOfLines={2}>{profile.bio || 'Building consistency, one workout at a time.'}</Text>
+            <Text style={styles.memberSince}>Member since {new Date(profile.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</Text>
           </View>
         </View>
 
-        <View style={styles.consistencySection}>
-  <View style={styles.consistencyHeader}>
-    <View>
-      <Text style={styles.sectionTitle}>WEEKLY CONSISTENCY</Text>
-      <Text style={styles.consistencySubtitle}>
-        {activeDays}/7 days active
-      </Text>
-    </View>
-
-    <Text style={styles.consistencyPercentage}>
-      {Math.round((activeDays / 7) * 100)}%
-    </Text>
-  </View>
-
-  <View style={styles.activityDays}>
-    {lastSevenDays.map((day) => {
-      const isActive = workoutDates.has(day.key);
-
-      return (
-        <View key={day.key} style={styles.activityDay}>
-          <View
-            style={[
-              styles.activityDot,
-              isActive && styles.activityDotActive,
-            ]}
-          >
-            {isActive && (
-              <Text style={styles.activityCheck}>✓</Text>
-            )}
+        <View style={styles.socialStats}>
+          <View style={styles.socialStat}>
+            <Text style={styles.socialValue}>{workouts.length}</Text>
+            <Text style={styles.socialLabel}>Workouts</Text>
           </View>
-
-          <Text style={styles.activityDayLabel}>
-            {day.label}
-          </Text>
-        </View>
-      );
-    })}
-  </View>
-</View>
-
-        {/* Monthly Workout Calendar */}
-        <View style={styles.section}>
-          <WorkoutCalendar
-            workouts={workouts}
-            onWorkoutPress={(workoutId: string) =>
-              router.push({
-                pathname: '/workout/[id]',
-                params: { id: workoutId },
-              })
-            }
-          />
-        </View>
-
-        {/* Recent Workout History */}
-<View style={styles.section}>
-  <View style={styles.historyHeader}>
-    <Text style={styles.sectionTitle}>RECENT WORKOUTS</Text>
-
-    <TouchableOpacity
-      onPress={() => router.push('/(tabs)/history')}
-    >
-      <Text style={styles.viewAllText}>VIEW ALL →</Text>
-    </TouchableOpacity>
-  </View>
-
-  {recentWorkouts.length === 0 ? (
-    <View style={styles.emptyHistory}>
-      <Text style={styles.emptyHistoryTitle}>
-        Your training journey starts here
-      </Text>
-      <Text style={styles.emptyHistoryDescription}>
-        Complete your first workout to see your training history.
-      </Text>
-    </View>
-  ) : (
-    recentWorkouts.map((workout) => (
-      <TouchableOpacity
-        key={workout.id}
-        style={styles.historyCard}
-        activeOpacity={0.8}
-        onPress={() =>
-          router.push({
-            pathname: '/workout/[id]',
-            params: { id: workout.id },
-          })
-        }
-      >
-        <View style={styles.historyCardTop}>
-          <Text style={styles.historyDate}>
-            {formatWorkoutDate(workout.startedAt)}
-          </Text>
-
-          <Text style={styles.completedLabel}>COMPLETED</Text>
-        </View>
-
-        <Text style={styles.historyWorkoutTitle}>
-          {workout.sourceRoutineId
-            ? 'Routine Workout'
-            : 'Empty Workout'}
-        </Text>
-
-        <View style={styles.historyMetrics}>
-          <Text style={styles.historyMetric}>
-            {workout.totalSets} sets
-          </Text>
-
-          <Text style={styles.historyMetric}>
-            {Math.round(workout.totalVolumeKg).toLocaleString()} kg
-          </Text>
-
-          <Text style={styles.historyMetric}>
-            {formatDuration(workout.durationSeconds)}
-          </Text>
-        </View>
-      </TouchableOpacity>
-    ))
-  )}
-</View>
-
-        {/* Account information */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>ACCOUNT</Text>
-
-          <View style={styles.infoCard}>
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Email</Text>
-              <Text style={styles.infoValue}>{profile.email}</Text>
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Username</Text>
-              <Text style={styles.infoValue}>@{profile.username}</Text>
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>Member since</Text>
-              <Text style={styles.infoValue}>
-                {new Date(profile.createdAt).toLocaleDateString('en-IN', {
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </Text>
-            </View>
+          <View style={styles.socialStat}>
+            <Text style={styles.socialValue}>—</Text>
+            <Text style={styles.socialLabel}>Followers</Text>
+          </View>
+          <View style={styles.socialStat}>
+            <Text style={styles.socialValue}>—</Text>
+            <Text style={styles.socialLabel}>Following</Text>
           </View>
         </View>
 
-        <Text style={styles.footer}>FITSTUD · BUILD YOUR CONSISTENCY</Text>
+        <View style={styles.performanceCard}>
+          <View style={styles.performanceHeader}>
+            <View>
+              <Text style={styles.weekDuration}>{formatDuration(thisWeekDuration)}</Text>
+              <Text style={styles.weekCaption}>training time this week</Text>
+            </View>
+            <TouchableOpacity  onPress={() => router.push('/statistics')}>
+              <Text style={styles.periodText}>Last 6 months⌄</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.chart}>
+            {chartData.map((item, index) => (
+              <View key={`${item.label}-${index}`} style={styles.chartColumn}>
+                <Text style={styles.chartValue}>
+                  {item.value === 0 ? '' : metric === 'DURATION' ? `${item.value.toFixed(1)}h` : `${item.value.toFixed(1)}t`}
+                </Text>
+                <View style={styles.barTrack}>
+                  <View style={[styles.bar, { height: `${Math.max((item.value / maxChartValue) * 100, item.value > 0 ? 5 : 0)}%` }]} />
+                </View>
+                <Text style={styles.chartLabel}>{item.label}</Text>
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.metricToggle}>
+            <TouchableOpacity onPress={() => setMetric('DURATION')} style={[styles.metricButton, metric === 'DURATION' && styles.metricButtonActive]}>
+              <Text style={[styles.metricText, metric === 'DURATION' && styles.metricTextActive]}>Duration</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setMetric('VOLUME')} style={[styles.metricButton, metric === 'VOLUME' && styles.metricButtonActive]}>
+              <Text style={[styles.metricText, metric === 'VOLUME' && styles.metricTextActive]}>Volume</Text>
+            </TouchableOpacity>
+            <View style={[styles.metricButton, styles.metricDisabled]}>
+              <Text style={styles.metricText}>Reps</Text>
+            </View>
+          </View>
+          <Text style={styles.chartFootnote}>Monthly totals · completed workouts only</Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionHeading}>DASHBOARD</Text>
+          <View style={styles.shortcutGrid}>
+            <Shortcut icon="▥" label="Statistics"  onPress={() => router.push('/statistics')} />
+            <Shortcut icon="♧" label="Exercises" onPress={() => comingSoon('Exercises')} />
+            <Shortcut icon="♙" label="Measures" onPress={() => comingSoon('Measures')} />
+            <Shortcut icon="▦" label="Calendar" onPress={() => comingSoon('Calendar')} />
+          </View>
+        </View>
+
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionHeading}>WORKOUTS</Text>
+            <TouchableOpacity onPress={() => router.push('/(tabs)/history')}>
+              <Text style={styles.viewAll}>VIEW ALL →</Text>
+            </TouchableOpacity>
+          </View>
+
+          {recentWorkouts.length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyTitle}>Your training journey starts here</Text>
+              <Text style={styles.emptyText}>Complete your first workout to see it on your profile.</Text>
+            </View>
+          ) : recentWorkouts.map((workout) => (
+            <TouchableOpacity
+              key={workout.id}
+              style={styles.workoutCard}
+              activeOpacity={0.8}
+              onPress={() => router.push({ pathname: '/workout/[id]', params: { id: workout.id } })}
+            >
+              <View style={styles.workoutAvatar}><Text style={styles.workoutAvatarText}>{initials}</Text></View>
+              <View style={styles.workoutInfo}>
+                <Text style={styles.workoutName}>{workout.sourceRoutineId ? 'Routine workout' : 'Afternoon workout'}</Text>
+                <Text style={styles.workoutMeta}>{formatDate(workout.startedAt)}</Text>
+                <Text style={styles.workoutMeta}>{workout.totalSets} sets · {Math.round(workout.totalVolumeKg).toLocaleString()} kg · {formatDuration(workout.durationSeconds)}</Text>
+              </View>
+              <Text style={styles.workoutMenu}>···</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <View style={styles.footerSpace} />
       </ScrollView>
 
-      {/* Edit Profile Modal */}
-      <Modal
-        visible={editVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setEditVisible(false)}
-      >
-        <KeyboardAvoidingView
-          style={styles.modalOverlay}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
+      <Modal visible={editVisible} transparent animationType="slide" onRequestClose={() => setEditVisible(false)}>
+        <KeyboardAvoidingView style={styles.modalOverlay} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>EDIT PROFILE</Text>
-              <TouchableOpacity onPress={() => setEditVisible(false)}>
-                <Text style={styles.closeText}>CLOSE</Text>
-              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setEditVisible(false)}><Text style={styles.closeText}>CLOSE</Text></TouchableOpacity>
             </View>
-
             <Text style={styles.inputLabel}>DISPLAY NAME</Text>
-            <TextInput
-              style={styles.input}
-              value={editName}
-              onChangeText={setEditName}
-              placeholder="Your name"
-              placeholderTextColor="#666666"
-              maxLength={80}
-            />
-
+            <TextInput style={styles.input} value={editName} onChangeText={setEditName} placeholder="Your name" placeholderTextColor="#666" maxLength={80} />
             <Text style={styles.inputLabel}>USERNAME</Text>
-            <TextInput
-              style={styles.input}
-              value={editUsername}
-              onChangeText={setEditUsername}
-              placeholder="username"
-              placeholderTextColor="#666666"
-              autoCapitalize="none"
-              maxLength={30}
-            />
-
+            <TextInput style={styles.input} value={editUsername} onChangeText={setEditUsername} placeholder="username" placeholderTextColor="#666" autoCapitalize="none" maxLength={30} />
             <Text style={styles.inputLabel}>BIO</Text>
-            <TextInput
-              style={[styles.input, styles.bioInput]}
-              value={editBio}
-              onChangeText={setEditBio}
-              placeholder="Tell people a little about yourself..."
-              placeholderTextColor="#666666"
-              multiline
-              maxLength={300}
-              textAlignVertical="top"
-            />
-
-            <TouchableOpacity
-              style={[styles.saveButton, saving && styles.disabledButton]}
-              onPress={saveProfile}
-              disabled={saving}
-            >
-              {saving ? (
-                <ActivityIndicator color="#FFFFFF" />
-              ) : (
-                <Text style={styles.saveButtonText}>SAVE CHANGES</Text>
-              )}
+            <TextInput style={[styles.input, styles.bioInput]} value={editBio} onChangeText={setEditBio} placeholder="Tell people a little about yourself..." placeholderTextColor="#666" multiline maxLength={300} textAlignVertical="top" />
+            <TouchableOpacity style={[styles.saveButton, saving && styles.disabledButton]} onPress={saveProfile} disabled={saving}>
+              {saving ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveButtonText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -526,382 +350,83 @@ const activeDays = lastSevenDays.filter((day) =>
   );
 }
 
+function Shortcut({ icon, label, onPress }: { icon: string; label: string; onPress: () => void }) {
+  return (
+    <TouchableOpacity style={styles.shortcut} onPress={onPress} activeOpacity={0.75}>
+      <Text style={styles.shortcutIcon}>{icon}</Text>
+      <Text style={styles.shortcutLabel}>{label}</Text>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#101010',
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: '#101010',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  header: {
-    paddingHorizontal: 22,
-    paddingTop: 15,
-    paddingBottom: 20,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 2,
-  },
-  consistencySection: {
-  backgroundColor: '#1B1B1B',
-  borderRadius: 16,
-  padding: 16,
-  marginTop: 20,
-},
-
-consistencyHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
-
-consistencySubtitle: {
-  color: '#929292',
-  fontSize: 13,
-  marginTop: 5,
-},
-
-consistencyPercentage: {
-  color: '#579BFF',
-  fontSize: 22,
-  fontWeight: '700',
-},
-
-activityDays: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  marginTop: 20,
-},
-
-activityDay: {
-  alignItems: 'center',
-  gap: 8,
-},
-
-activityDot: {
-  width: 30,
-  height: 30,
-  borderRadius: 15,
-  backgroundColor: '#303030',
-  alignItems: 'center',
-  justifyContent: 'center',
-},
-
-activityDotActive: {
-  backgroundColor: '#579BFF',
-},
-
-activityCheck: {
-  color: '#FFFFFF',
-  fontSize: 15,
-  fontWeight: '700',
-},
-
-activityDayLabel: {
-  color: '#929292',
-  fontSize: 11,
-  fontWeight: '500',
-},
-  logoutText: {
-    color: '#E47777',
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  profileSection: {
-    alignItems: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 15,
-    paddingBottom: 30,
-  },
-  avatar: {
-    width: 94,
-    height: 94,
-    borderRadius: 47,
-    backgroundColor: '#18283F',
-    borderWidth: 2,
-    borderColor: '#579BFF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 17,
-  },
-  avatarText: {
-    color: '#579BFF',
-    fontSize: 38,
-    fontWeight: '900',
-  },
-  displayName: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '900',
-  },
-  username: {
-    color: '#929292',
-    fontSize: 14,
-    marginTop: 5,
-  },
-  bio: {
-    color: '#CCCCCC',
-    fontSize: 13,
-    textAlign: 'center',
-    lineHeight: 20,
-    marginTop: 15,
-  },
-  email: {
-    color: '#666666',
-    fontSize: 12,
-    marginTop: 10,
-  },
-  editButton: {
-    marginTop: 20,
-    borderWidth: 1,
-    borderColor: '#579BFF',
-    borderRadius: 9,
-    paddingVertical: 12,
-    paddingHorizontal: 30,
-  },
-  editButtonText: {
-    color: '#579BFF',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  section: {
-    paddingHorizontal: 20,
-    marginBottom: 28,
-  },
-  sectionTitle: {
-    color: '#929292',
-    fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-    marginBottom: 14,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 10,
-  },
-
-  historyHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
-
-viewAllText: {
-  color: '#579BFF',
-  fontSize: 10,
-  fontWeight: '900',
-  letterSpacing: 0.8,
-},
-
-historyCard: {
-  backgroundColor: '#1B1B1B',
-  borderRadius: 12,
-  padding: 15,
-  marginBottom: 10,
-},
-
-historyCardTop: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
-
-historyDate: {
-  color: '#929292',
-  fontSize: 12,
-},
-
-completedLabel: {
-  color: '#48C78E',
-  fontSize: 9,
-  fontWeight: '900',
-  letterSpacing: 0.8,
-},
-
-historyWorkoutTitle: {
-  color: '#FFFFFF',
-  fontSize: 16,
-  fontWeight: '800',
-  marginTop: 12,
-},
-
-historyMetrics: {
-  flexDirection: 'row',
-  gap: 18,
-  marginTop: 12,
-},
-
-historyMetric: {
-  color: '#929292',
-  fontSize: 12,
-  fontWeight: '600',
-},
-
-emptyHistory: {
-  backgroundColor: '#1B1B1B',
-  borderRadius: 12,
-  padding: 20,
-},
-
-emptyHistoryTitle: {
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: '700',
-},
-
-emptyHistoryDescription: {
-  color: '#929292',
-  fontSize: 12,
-  lineHeight: 19,
-  marginTop: 7,
-}, 
-  statCard: {
-    flex: 1,
-    backgroundColor: '#1B1B1B',
-    borderRadius: 12,
-    paddingVertical: 20,
-    paddingHorizontal: 8,
-    alignItems: 'center',
-  },
-  statValue: {
-    color: '#579BFF',
-    fontSize: 22,
-    fontWeight: '900',
-  },
-  statLabel: {
-    color: '#929292',
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-    marginTop: 8,
-    textAlign: 'center',
-  },
-  infoCard: {
-    backgroundColor: '#1B1B1B',
-    borderRadius: 12,
-    paddingHorizontal: 16,
-  },
-  infoRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 17,
-    gap: 12,
-  },
-  infoLabel: {
-    color: '#929292',
-    fontSize: 13,
-  },
-  infoValue: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '600',
-    flexShrink: 1,
-    textAlign: 'right',
-  },
-  separator: {
-    height: 1,
-    backgroundColor: '#303030',
-  },
-  footer: {
-    color: '#555555',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.5,
-    textAlign: 'center',
-    marginTop: 5,
-    marginBottom: 30,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    justifyContent: 'flex-end',
-  },
-  modalContent: {
-    backgroundColor: '#1B1B1B',
-    borderTopLeftRadius: 22,
-    borderTopRightRadius: 22,
-    padding: 22,
-    paddingBottom: 35,
-  },
-  modalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 25,
-  },
-  modalTitle: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '900',
-    letterSpacing: 1.5,
-  },
-  closeText: {
-    color: '#929292',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  inputLabel: {
-    color: '#929292',
-    fontSize: 10,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginBottom: 9,
-    marginTop: 12,
-  },
-  input: {
-    backgroundColor: '#242424',
-    borderWidth: 1,
-    borderColor: '#303030',
-    borderRadius: 9,
-    color: '#FFFFFF',
-    fontSize: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-  },
-  bioInput: {
-    height: 90,
-  },
-  saveButton: {
-    backgroundColor: '#579BFF',
-    borderRadius: 10,
-    paddingVertical: 16,
-    alignItems: 'center',
-    marginTop: 25,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  saveButtonText: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 1,
-  },
-  errorText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-  },
-  retryButton: {
-    marginTop: 15,
-    backgroundColor: '#579BFF',
-    paddingHorizontal: 22,
-    paddingVertical: 12,
-    borderRadius: 8,
-  },
-  retryText: {
-    color: '#FFFFFF',
-    fontWeight: '800',
-  },
+  container: { flex: 1, backgroundColor: '#000000' },
+  loading: { flex: 1, backgroundColor: '#101010', alignItems: 'center', justifyContent: 'center' },
+  errorText: { color: '#FFF' },
+  retryButton: { marginTop: 14, backgroundColor: BLUE, padding: 12, borderRadius: 8 },
+  retryText: { color: '#FFF', fontWeight: '800' },
+  topBar: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  usernameTitle: { color: '#FFF', fontSize: 20, fontWeight: '800' },
+  topActions: { flexDirection: 'row', gap: 15 },
+  iconButton: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  iconText: { color: '#FFF', fontSize: 23 },
+  identityRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 16, marginTop: 4 },
+  avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#009EAD', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#FFF', fontSize: 34, fontWeight: '500' },
+  identityDetails: { flex: 1 },
+  displayName: { color: '#FFF', fontSize: 16, fontWeight: '800' },
+  bio: { color: '#AAA', fontSize: 12, marginTop: 5, lineHeight: 17 },
+  memberSince: { color: '#777', fontSize: 10, marginTop: 5 },
+  socialStats: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 18, marginBottom: 18, paddingHorizontal: 18 },
+  socialStat: { alignItems: 'center', minWidth: 75 },
+  socialValue: { color: '#FFF', fontSize: 16, fontWeight: '800' },
+  socialLabel: { color: MUTED, fontSize: 11, marginTop: 3 },
+  performanceCard: { marginHorizontal: 16, backgroundColor: '#080808', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#202020' },
+  performanceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  weekDuration: { color: '#FFF', fontSize: 20, fontWeight: '800' },
+  weekCaption: { color: MUTED, fontSize: 11, marginTop: 3 },
+  periodText: { color: BLUE, fontSize: 11, fontWeight: '700' },
+  chart: { height: 150, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', marginTop: 20, borderBottomWidth: 1, borderBottomColor: '#292929', paddingHorizontal: 5 },
+  chartColumn: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
+  chartValue: { color: MUTED, fontSize: 8, height: 13 },
+  barTrack: { height: 112, width: '55%', justifyContent: 'flex-end', backgroundColor: '#101010', borderTopLeftRadius: 3, borderTopRightRadius: 3, overflow: 'hidden' },
+  bar: { width: '100%', backgroundColor: '#078DF0', borderTopLeftRadius: 3, borderTopRightRadius: 3 },
+  chartLabel: { color: '#888', fontSize: 9, marginTop: 7, marginBottom: 5 },
+  metricToggle: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  metricButton: { backgroundColor: '#242424', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 18 },
+  metricButtonActive: { backgroundColor: '#078DF0' },
+  metricDisabled: { opacity: 0.55 },
+  metricText: { color: '#CCC', fontSize: 11, fontWeight: '700' },
+  metricTextActive: { color: '#FFF' },
+  chartFootnote: { color: '#666', fontSize: 9, marginTop: 10 },
+  section: { paddingHorizontal: 18, marginTop: 25 },
+  sectionHeading: { color: '#FFF', fontSize: 13, fontWeight: '800', marginBottom: 13 },
+  shortcutGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  shortcut: { width: '48%', minHeight: 54, backgroundColor: '#202020', borderRadius: 10, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, gap: 11 },
+  shortcutIcon: { color: '#DADADA', fontSize: 20, width: 22, textAlign: 'center' },
+  shortcutLabel: { color: '#FFF', fontSize: 12, fontWeight: '700' },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  viewAll: { color: BLUE, fontSize: 10, fontWeight: '800', marginBottom: 13 },
+  workoutCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#090909', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#222', gap: 11 },
+  workoutAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#009EAD', alignItems: 'center', justifyContent: 'center' },
+  workoutAvatarText: { color: '#FFF', fontSize: 17 },
+  workoutInfo: { flex: 1 },
+  workoutName: { color: '#FFF', fontSize: 13, fontWeight: '700' },
+  workoutMeta: { color: MUTED, fontSize: 10, marginTop: 4 },
+  workoutMenu: { color: '#AAA', fontSize: 18, paddingHorizontal: 5 },
+  emptyCard: { backgroundColor: '#1B1B1B', borderRadius: 12, padding: 18 },
+  emptyTitle: { color: '#FFF', fontSize: 13, fontWeight: '700' },
+  emptyText: { color: MUTED, fontSize: 11, marginTop: 6 },
+  footerSpace: { height: 35 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
+  modalContent: { backgroundColor: '#1B1B1B', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, paddingBottom: 35 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
+  modalTitle: { color: '#FFF', fontSize: 15, fontWeight: '900', letterSpacing: 1.5 },
+  closeText: { color: MUTED, fontSize: 11, fontWeight: '800' },
+  inputLabel: { color: MUTED, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 9, marginTop: 12 },
+  input: { backgroundColor: '#242424', borderWidth: 1, borderColor: '#303030', borderRadius: 9, color: '#FFF', fontSize: 14, paddingHorizontal: 14, paddingVertical: 13 },
+  bioInput: { height: 90 },
+  saveButton: { backgroundColor: BLUE, borderRadius: 10, paddingVertical: 16, alignItems: 'center', marginTop: 25 },
+  disabledButton: { opacity: 0.6 },
+  saveButtonText: { color: '#FFF', fontSize: 12, fontWeight: '900', letterSpacing: 1 },
 });

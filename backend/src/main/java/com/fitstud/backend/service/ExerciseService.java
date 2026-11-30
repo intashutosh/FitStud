@@ -6,11 +6,17 @@ import com.fitstud.backend.entity.User;
 import com.fitstud.backend.mapper.ExerciseMapper;
 import com.fitstud.backend.repository.ExerciseRepository;
 import com.fitstud.backend.repository.UserRepository;
+import com.fitstud.backend.repository.WorkoutSetRepository;
+import com.fitstud.backend.enums.WorkoutStatus;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -21,15 +27,18 @@ public class ExerciseService {
     private final ExerciseRepository exerciseRepository;
     private final UserRepository userRepository;
     private final ExerciseMapper exerciseMapper;
+    private final WorkoutSetRepository workoutSetRepository;
 
     public ExerciseService(
             ExerciseRepository exerciseRepository,
             UserRepository userRepository,
-            ExerciseMapper exerciseMapper
+            ExerciseMapper exerciseMapper,
+            WorkoutSetRepository workoutSetRepository
     ) {
         this.exerciseRepository = exerciseRepository;
         this.userRepository = userRepository;
         this.exerciseMapper = exerciseMapper;
+        this.workoutSetRepository = workoutSetRepository;
     }
 
     // Get global exercises and the current user's custom exercises.
@@ -65,6 +74,80 @@ public class ExerciseService {
         validateVisibility(exercise, userId);
 
         return exerciseMapper.toResponse(exercise);
+    }
+
+    /**
+     * Returns the exercise metadata, lifetime performance summary and all
+     * completed sessions containing at least one completed set for this user.
+     */
+    @Transactional(readOnly = true)
+    public ExerciseDetailsResponse getExerciseDetails(UUID userId, UUID exerciseId) {
+        ExerciseResponse exercise = getExercise(userId, exerciseId);
+        List<ExerciseHistorySetRow> rows = workoutSetRepository
+                .findCompletedExerciseHistory(userId, exerciseId, WorkoutStatus.COMPLETED);
+
+        Map<UUID, MutableHistorySession> sessions = new LinkedHashMap<>();
+        BigDecimal totalVolume = BigDecimal.ZERO;
+        BigDecimal maxWeight = null;
+        BigDecimal bestSetVolume = null;
+        Integer maxReps = null;
+        long totalSets = 0;
+
+        for (ExerciseHistorySetRow row : rows) {
+            BigDecimal weight = row.getWeightKg();
+            int reps = row.getReps();
+            BigDecimal setVolume = weight.multiply(BigDecimal.valueOf(reps));
+
+            MutableHistorySession session = sessions.computeIfAbsent(
+                    row.getWorkoutId(),
+                    ignored -> new MutableHistorySession(
+                            row.getWorkoutId(), row.getFinishedAt(), row.getDurationSeconds())
+            );
+            session.addSet(new ExerciseHistorySetResponse(
+                    row.getSetNumber(), weight, reps, setVolume));
+
+            totalVolume = totalVolume.add(setVolume);
+            totalSets++;
+            if (maxWeight == null || weight.compareTo(maxWeight) > 0) maxWeight = weight;
+            if (maxReps == null || reps > maxReps) maxReps = reps;
+            if (bestSetVolume == null || setVolume.compareTo(bestSetVolume) > 0) {
+                bestSetVolume = setVolume;
+            }
+        }
+
+        List<ExerciseHistorySessionResponse> history = sessions.values().stream()
+                .map(MutableHistorySession::toResponse)
+                .toList();
+
+        ExerciseSummaryResponse summary = new ExerciseSummaryResponse(
+                sessions.size(), totalSets, totalVolume, maxWeight, maxReps, bestSetVolume);
+
+        return new ExerciseDetailsResponse(exercise, summary, history);
+    }
+
+    private static class MutableHistorySession {
+        private final UUID workoutId;
+        private final java.time.Instant finishedAt;
+        private final Integer durationSeconds;
+        private final List<ExerciseHistorySetResponse> sets = new ArrayList<>();
+        private BigDecimal totalVolume = BigDecimal.ZERO;
+
+        private MutableHistorySession(UUID workoutId, java.time.Instant finishedAt,
+                                      Integer durationSeconds) {
+            this.workoutId = workoutId;
+            this.finishedAt = finishedAt;
+            this.durationSeconds = durationSeconds;
+        }
+
+        private void addSet(ExerciseHistorySetResponse set) {
+            sets.add(set);
+            totalVolume = totalVolume.add(set.volumeKg());
+        }
+
+        private ExerciseHistorySessionResponse toResponse() {
+            return new ExerciseHistorySessionResponse(
+                    workoutId, finishedAt, durationSeconds, totalVolume, List.copyOf(sets));
+        }
     }
 
     // Create a custom exercise.

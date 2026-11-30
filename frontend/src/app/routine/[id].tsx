@@ -1,4 +1,4 @@
-
+import ExerciseImage from '@/components/ExerciseImage';
 import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -98,6 +98,11 @@ export default function RoutineBuilderScreen() {
     () => new Set(details?.exercises.map((item) => item.exerciseId) ?? []),
     [details],
   );
+
+  const exerciseById = useMemo(
+  () => new Map(catalog.map((exercise) => [exercise.id, exercise])),
+  [catalog],
+);
 
   const filteredCatalog = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -257,12 +262,22 @@ export default function RoutineBuilderScreen() {
     index: number;
   }) => (
     <View style={styles.exerciseCard}>
+
+      <View style={styles.exerciseImageWrap}>
+    <ExerciseImage
+      repdbId={exerciseById.get(item.exerciseId)?.repdbId}
+      size={54}
+    />
+  </View>
+
       <View style={styles.positionBox}>
         <Text style={styles.positionText}>{index + 1}</Text>
       </View>
 
       <View style={styles.exerciseInfo}>
-        <Text style={styles.exerciseName}>{item.exerciseName}</Text>
+        <Pressable onPress={() => router.push(`/exercise/${item.exerciseId}`)} hitSlop={6}>
+          <Text style={styles.exerciseName}>{item.exerciseName}</Text>
+        </Pressable>
         {item.notes ? (
           <Text style={styles.exerciseNotes}>{item.notes}</Text>
         ) : (
@@ -465,17 +480,23 @@ export default function RoutineBuilderScreen() {
                   style={styles.catalogItem}
                   onPress={() => handleAddExercise(item)}
                 >
-                  <View style={styles.catalogIcon}>
-                    <Text style={styles.catalogIconText}>＋</Text>
-                  </View>
+                  <ExerciseImage repdbId={item.repdbId} size={52} />
                   <View style={styles.catalogInfo}>
-                    <Text style={styles.catalogName}>{item.name}</Text>
-                    <Text style={styles.catalogMeta}>
-                      {[item.muscleGroup, item.equipment]
-                        .filter(Boolean)
-                        .join(' · ') || 'Exercise'}
-                    </Text>
-                  </View>
+  <Text style={styles.catalogName}>{item.name}</Text>
+  <Text style={styles.catalogMeta}>
+    {[item.muscleGroup, item.equipment].filter(Boolean).join(' · ') ||
+      'Exercise'}
+  </Text>
+
+  {(item.primaryMuscles?.length ?? 0) > 0 && (
+    <Text style={styles.catalogMeta}>
+      Primary:{' '}
+      {(item.primaryMuscles ?? [])
+        .map((m) => m.replace(/_/g, ' '))
+        .join(', ')}
+    </Text>
+  )}
+</View>
                   <Text style={styles.catalogAdd}>Add</Text>
                 </Pressable>
               )}
@@ -673,6 +694,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   positionBox: {
+    
     width: 34,
     height: 34,
     borderRadius: 10,
@@ -680,6 +702,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  exerciseImageWrap: { marginRight: 10 },
   positionText: {
     color: COLORS.primary,
     fontSize: 13,
@@ -832,18 +855,6 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
-  },
-  catalogIcon: {
-    height: 39,
-    width: 39,
-    borderRadius: 12,
-    backgroundColor: '#18283F',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  catalogIconText: {
-    color: COLORS.primary,
-    fontSize: 22,
   },
   catalogInfo: {
     flex: 1,

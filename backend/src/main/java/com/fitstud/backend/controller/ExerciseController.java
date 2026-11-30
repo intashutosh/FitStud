@@ -32,6 +32,13 @@ public class ExerciseController {
         return exerciseService.getExerciseCatalog(getUserId(userDetails));
     }
 
+    @GetMapping("/{exerciseId}/details")
+    public ExerciseDetailsResponse getExerciseDetails(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable UUID exerciseId) {
+        return exerciseService.getExerciseDetails(getUserId(userDetails), exerciseId);
+    }
+
     @GetMapping("/{exerciseId}")
     public ExerciseResponse getExercise(
             @AuthenticationPrincipal UserDetails userDetails,

@@ -6,6 +6,7 @@ import com.fitstud.backend.enums.WorkoutStatus;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.time.Instant;
 
 import java.util.List;
 import java.util.Optional;
@@ -52,6 +53,57 @@ public interface WorkoutSetRepository extends JpaRepository<WorkoutSet, UUID> {
             @Param("userId") UUID userId,
             @Param("exerciseId") UUID exerciseId,
             @Param("status") WorkoutStatus status
+    );
+    @Query(value = """
+    SELECT
+        pm.muscle_name AS muscleName,
+        COUNT(*) AS completedSetCount
+    FROM workout_sets ws
+    JOIN workout_exercises we
+        ON we.id = ws.workout_exercise_id
+    JOIN workouts w
+        ON w.id = we.workout_id
+    JOIN exercise_primary_muscles pm
+        ON pm.exercise_id = we.exercise_id
+    WHERE w.user_id = :userId
+      AND w.status = 'COMPLETED'
+      AND ws.completed = true
+      AND (
+          CAST(:startAt AS TIMESTAMPTZ) IS NULL
+          OR w.finished_at >= CAST(:startAt AS TIMESTAMPTZ)
+      )
+    GROUP BY pm.muscle_name
+    ORDER BY pm.muscle_name
+    """, nativeQuery = true)
+    List<MuscleSetCountProjection> findPrimaryMuscleSetCounts(
+            @Param("userId") UUID userId,
+            @Param("startAt") Instant startAt
+    );
+
+    @Query(value = """
+    SELECT
+        sm.muscle_name AS muscleName,
+        COUNT(*) AS completedSetCount
+    FROM workout_sets ws
+    JOIN workout_exercises we
+        ON we.id = ws.workout_exercise_id
+    JOIN workouts w
+        ON w.id = we.workout_id
+    JOIN exercise_secondary_muscles sm
+        ON sm.exercise_id = we.exercise_id
+    WHERE w.user_id = :userId
+      AND w.status = 'COMPLETED'
+      AND ws.completed = true
+      AND (
+          CAST(:startAt AS TIMESTAMPTZ) IS NULL
+          OR w.finished_at >= CAST(:startAt AS TIMESTAMPTZ)
+      )
+    GROUP BY sm.muscle_name
+    ORDER BY sm.muscle_name
+    """, nativeQuery = true)
+    List<MuscleSetCountProjection> findSecondaryMuscleSetCounts(
+            @Param("userId") UUID userId,
+            @Param("startAt") Instant startAt
     );
 
 }

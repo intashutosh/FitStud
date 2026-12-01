@@ -14,6 +14,11 @@ import { Text } from '@/components/app-text';
 import { getWorkoutHistory } from '@/api/workout.api';
 import { WorkoutResponse } from '@/types/workout';
 
+import MuscleHeatmap from '@/components/analytics/MuscleHeatmap';
+
+import { getMuscleAnalytics } from '@/api/analytics.api';
+import { MuscleAnalyticsResponse } from '@/types/analytics';
+
 type Metric = 'DURATION' | 'VOLUME';
 type Period = '1M' | '3M' | '6M' | '1Y' | 'ALL';
 
@@ -33,6 +38,11 @@ export default function StatisticsScreen() {
   const [period, setPeriod] = useState<Period>('3M');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  const [muscleAnalytics, setMuscleAnalytics] =
+  useState<MuscleAnalyticsResponse | null>(null);
+
+const [muscleLoading, setMuscleLoading] = useState(true);
 
   const loadStatistics = useCallback(async () => {
     try {
@@ -54,6 +64,23 @@ export default function StatisticsScreen() {
       loadStatistics();
     }, [loadStatistics])
   );
+
+  const loadMuscleAnalytics = useCallback(async () => {
+  try {
+    setMuscleLoading(true);
+
+    const data = await getMuscleAnalytics(period);
+    setMuscleAnalytics(data);
+  } catch (error: any) {
+    Alert.alert(
+      'Unable to load muscle analytics',
+      error?.response?.data?.message ||
+        'Please try again later.'
+    );
+  } finally {
+    setMuscleLoading(false);
+  }
+}, [period]);
 
   const filteredWorkouts = useMemo(() => {
     if (period === 'ALL') return workouts;
@@ -144,6 +171,25 @@ export default function StatisticsScreen() {
     }
     return result;
   }, [filteredWorkouts, metric, period]);
+
+  const muscleBreakdown = useMemo(() => {
+  const muscles = muscleAnalytics?.muscles ?? [];
+
+  return [...muscles].sort(
+    (a, b) => b.effectiveSets - a.effectiveSets
+  );
+}, [muscleAnalytics]);
+
+const maxMuscleSets = Math.max(
+  ...muscleBreakdown.map((item) => item.effectiveSets),
+  1
+);
+
+  useFocusEffect(
+  useCallback(() => {
+    loadMuscleAnalytics();
+  }, [loadMuscleAnalytics])
+);
 
   const maxValue = Math.max(...buckets.map((bucket) => bucket.value), 0.1);
 
@@ -288,6 +334,78 @@ export default function StatisticsScreen() {
           </View>
         </View>
 
+        <View style={styles.section}>
+  <Text style={styles.sectionTitle}>MUSCLE HEATMAP</Text>
+
+  {muscleLoading ? (
+    <ActivityIndicator color={BLUE} />
+  ) : (
+    <MuscleHeatmap muscles={muscleAnalytics?.muscles ?? []} />
+  )}
+</View>
+
+        <View style={styles.section}>
+  <Text style={styles.sectionTitle}>MUSCLE DISTRIBUTION</Text>
+
+  <View style={styles.muscleCard}>
+    <Text style={styles.muscleTotal}>
+      {muscleAnalytics?.totalEffectiveSets.toFixed(1) ?? '0.0'}
+    </Text>
+
+    <Text style={styles.muscleSubtitle}>
+      Total effective sets
+    </Text>
+
+    <Text style={styles.muscleExplanation}>
+      Primary muscle = 1 set · Secondary muscle = 0.5 set
+    </Text>
+
+    {muscleLoading ? (
+      <ActivityIndicator
+        color={BLUE}
+        style={{ marginVertical: 25 }}
+      />
+    ) : muscleBreakdown.length === 0 ? (
+      <Text style={styles.muscleEmpty}>
+        No completed sets recorded for this period.
+      </Text>
+    ) : (
+      <View style={styles.muscleList}>
+        {muscleBreakdown.map((item) => (
+          <View key={item.muscle} style={styles.muscleItem}>
+            <View style={styles.muscleHeader}>
+              <Text style={styles.muscleName}>
+                {item.muscle}
+              </Text>
+
+              <Text style={styles.muscleValue}>
+                {item.effectiveSets.toFixed(1)}
+              </Text>
+            </View>
+
+            <View style={styles.muscleBarBackground}>
+              <View
+                style={[
+                  styles.muscleBar,
+                  {
+                    width: `${
+                      (item.effectiveSets / maxMuscleSets) * 100
+                    }%`,
+                  },
+                ]}
+              />
+            </View>
+
+            <Text style={styles.muscleMeta}>
+              {item.primarySets} primary · {item.secondarySets} secondary
+            </Text>
+          </View>
+        ))}
+      </View>
+    )}
+  </View>
+</View>
+
         {filteredWorkouts.length === 0 && (
           <View style={styles.emptyState}>
             <Text style={styles.emptyTitle}>No workouts in this period</Text>
@@ -360,4 +478,69 @@ const styles = StyleSheet.create({
   emptyTitle: { color: '#FFF', fontSize: 13, fontWeight: '800' },
   emptyText: { color: '#929292', fontSize: 11, marginTop: 6 },
   footerSpace: { height: 40 },
+  muscleCard: {
+  backgroundColor: '#111',
+  borderWidth: 1,
+  borderColor: '#242424',
+  borderRadius: 14,
+  padding: 16,
+},
+muscleTotal: {
+  color: '#FFF',
+  fontSize: 30,
+  fontWeight: '900',
+},
+muscleSubtitle: {
+  color: '#AAA',
+  fontSize: 11,
+  marginTop: 2,
+},
+muscleExplanation: {
+  color: '#666',
+  fontSize: 9,
+  marginTop: 8,
+  marginBottom: 20,
+},
+muscleEmpty: {
+  color: '#929292',
+  fontSize: 11,
+  paddingVertical: 20,
+},
+muscleList: {
+  gap: 19,
+},
+muscleItem: {
+  gap: 7,
+},
+muscleHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+},
+muscleName: {
+  color: '#EEE',
+  fontSize: 12,
+  fontWeight: '700',
+  textTransform: 'capitalize',
+},
+muscleValue: {
+  color: BLUE,
+  fontSize: 12,
+  fontWeight: '800',
+},
+muscleBarBackground: {
+  height: 7,
+  backgroundColor: '#292929',
+  borderRadius: 5,
+  overflow: 'hidden',
+},
+muscleBar: {
+  height: '100%',
+  backgroundColor: BLUE,
+  borderRadius: 5,
+},
+muscleMeta: {
+  color: '#777',
+  fontSize: 9,
+},
 });

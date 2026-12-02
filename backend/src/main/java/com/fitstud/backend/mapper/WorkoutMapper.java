@@ -49,6 +49,7 @@ public class WorkoutMapper {
         return new WorkoutSetResponse(
                 workoutSet.getId(),
                 workoutSet.getSetNumber(),
+                workoutSet.getSetType(),
                 workoutSet.getWeightKg(),
                 workoutSet.getReps(),
                 workoutSet.isCompleted(),

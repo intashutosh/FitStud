@@ -130,6 +130,22 @@ public class WorkoutController {
                 request.completed());
     }
 
+    @PatchMapping("/{workoutId}/exercises/{exerciseId}/sets/{setId}/type")
+    public WorkoutSetResponse updateSetType(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable UUID workoutId,
+            @PathVariable UUID exerciseId,
+            @PathVariable UUID setId,
+            @Valid @RequestBody UpdateSetTypeRequest request) {
+        return workoutService.updateSetType(
+                getUserId(userDetails),
+                workoutId,
+                exerciseId,
+                setId,
+                request.setType()
+        );
+    }
+
     @DeleteMapping("/{workoutId}/exercises/{exerciseId}/sets/{setId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteSet(

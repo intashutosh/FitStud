@@ -19,3 +19,13 @@ export interface ExerciseResponse {
   imagePeakPath: string | null;
   imageMainPath: string | null;
 }
+
+export interface ExerciseNote {
+  id: string;
+  exerciseId: string;
+  routineExerciseId: string | null;
+  workoutExerciseId: string | null;
+  content: string;
+  createdAt: string;
+  updatedAt: string;
+}

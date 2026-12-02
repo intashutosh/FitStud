@@ -1,4 +1,5 @@
 export type WorkoutStatus = 'IN_PROGRESS' | 'COMPLETED';
+export type WorkoutSetType = 'WARM_UP' | 'NORMAL' | 'FAILURE' | 'DROP';
 
 export type SessionMode =
   | 'STANDARD'
@@ -36,6 +37,7 @@ export interface WorkoutExerciseResponse {
 export interface WorkoutSetResponse {
   id: string;
   setNumber: number;
+  setType: WorkoutSetType;
   weightKg: number | null;
   reps: number | null;
   completed: boolean;

@@ -5,6 +5,7 @@ import {
   WorkoutDetailsResponse,
   WorkoutSetResponse,
   WorkoutExerciseResponse,
+  WorkoutSetType,
 } from '@/types/workout';
 
 export async function getWorkoutDetails(
@@ -63,6 +64,20 @@ export async function updateSetCompletion(
     `/workouts/${workoutId}/exercises/${workoutExerciseId}/sets/${setId}/completion`,
     { completed }
   );
+  return response.data;
+}
+
+export async function updateWorkoutSetType(
+  workoutId: string,
+  workoutExerciseId: string,
+  setId: string,
+  setType: WorkoutSetType
+): Promise<WorkoutSetResponse> {
+  const response = await api.patch<WorkoutSetResponse>(
+    `/workouts/${workoutId}/exercises/${workoutExerciseId}/sets/${setId}/type`,
+    { setType }
+  );
+
   return response.data;
 }
 

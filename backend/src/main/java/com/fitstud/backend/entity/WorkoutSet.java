@@ -1,5 +1,7 @@
 package com.fitstud.backend.entity;
 
+import com.fitstud.backend.enums.SetType;
+
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
@@ -34,6 +36,10 @@ public class WorkoutSet {
 
     @Column(name = "set_number", nullable = false)
     private int setNumber;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "set_type", nullable = false, length = 20)
+    private SetType setType = SetType.NORMAL;
 
     @Column(name = "weight_kg", precision = 7, scale = 2)
     private BigDecimal weightKg;
@@ -71,6 +77,7 @@ public class WorkoutSet {
         WorkoutSet workoutSet = new WorkoutSet();
         workoutSet.workoutExercise = workoutExercise;
         workoutSet.setSetNumber(setNumber);
+        workoutSet.setType(SetType.NORMAL);
         workoutSet.setWeightKg(weightKg);
         workoutSet.setReps(reps);
         workoutSet.completed = false;
@@ -124,6 +131,13 @@ public class WorkoutSet {
 
         this.weightKg = weightKg;
     }
+    public void setType(SetType setType) {
+        if (setType == null) {
+            throw new IllegalArgumentException("Set type cannot be null");
+        }
+
+        this.setType = setType;
+    }
 
     public void setReps(Integer reps) {
         if (reps != null && reps < 1) {
@@ -169,6 +183,10 @@ public class WorkoutSet {
 
     public int getSetNumber() {
         return setNumber;
+    }
+
+    public SetType getSetType() {
+        return setType;
     }
 
     public BigDecimal getWeightKg() {

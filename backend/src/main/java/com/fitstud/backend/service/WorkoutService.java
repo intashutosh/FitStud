@@ -7,6 +7,7 @@ import com.fitstud.backend.entity.RoutineExercise;
 import com.fitstud.backend.entity.User;
 import com.fitstud.backend.entity.Workout;
 import com.fitstud.backend.entity.WorkoutExercise;
+import com.fitstud.backend.enums.SetType;
 import com.fitstud.backend.enums.WorkoutStatus;
 import com.fitstud.backend.exception.ResourceNotFoundException;
 import com.fitstud.backend.repository.ExerciseRepository;
@@ -223,6 +224,42 @@ public class WorkoutService {
 
         workoutSet =  workoutSetRepository.save(workoutSet);
         return workoutMapper.toWorkoutSetResponse(workoutSet);
+    }
+
+    @Transactional
+    public WorkoutSetResponse updateSetType(
+            UUID userId,
+            UUID workoutId,
+            UUID workoutExerciseId,
+            UUID setId,
+            SetType setType
+    ) {
+        Workout workout = workoutRepository
+                .findByIdAndUserIdForUpdate(workoutId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Workout not found"));
+
+        if (workout.getStatus() != WorkoutStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "Cannot modify a completed workout"
+            );
+        }
+
+        workoutExerciseRepository
+                .findByIdAndWorkout_Id(workoutExerciseId, workoutId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Workout exercise not found"));
+
+        WorkoutSet workoutSet = workoutSetRepository
+                .findByIdAndWorkoutExercise_Id(setId, workoutExerciseId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Workout set not found"));
+
+        workoutSet.setType(setType);
+
+        return workoutMapper.toWorkoutSetResponse(
+                workoutSetRepository.save(workoutSet)
+        );
     }
 
     @Transactional(readOnly = true)

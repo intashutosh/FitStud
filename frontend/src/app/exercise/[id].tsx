@@ -9,8 +9,19 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  Alert,
+  TextInput,
 } from 'react-native';
 import { Text } from '@/components/app-text';
+
+import {
+  getExerciseNotes,
+  createExerciseNote,
+  updateExerciseNote,
+  deleteExerciseNote,
+} from '@/api/exerciseNotes.api';
+
+import { ExerciseNote } from '@/types/exercise';
 
 const COLORS = {
   background: '#101010',
@@ -55,6 +66,15 @@ export default function ExerciseDetailsScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const [notes, setNotes] = useState<ExerciseNote[]>([]);
+const [notesLoading, setNotesLoading] = useState(false);
+const [notesError, setNotesError] = useState('');
+
+const [noteDraft, setNoteDraft] = useState('');
+const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+const [showNoteEditor, setShowNoteEditor] = useState(false);
+const [savingNote, setSavingNote] = useState(false);
+
   const loadDetails = useCallback(async () => {
     if (!exerciseId) return;
     try {
@@ -67,6 +87,114 @@ export default function ExerciseDetailsScreen() {
       setLoading(false);
     }
   }, [exerciseId]);
+
+  const loadNotes = useCallback(async () => {
+  if (!exerciseId) return;
+
+  try {
+    setNotesLoading(true);
+    setNotesError('');
+
+    const result = await getExerciseNotes(exerciseId);
+    setNotes(result);
+  } catch (e: any) {
+    setNotesError(
+      e?.response?.data?.message ??
+      e?.response?.data?.error ??
+      'Could not load exercise notes.'
+    );
+  } finally {
+    setNotesLoading(false);
+  }
+}, [exerciseId]);
+
+const openAddNote = () => {
+  setEditingNoteId(null);
+  setNoteDraft('');
+  setShowNoteEditor(true);
+};
+
+const openEditNote = (note: ExerciseNote) => {
+  setEditingNoteId(note.id);
+  setNoteDraft(note.content);
+  setShowNoteEditor(true);
+};
+
+const cancelNoteEditor = () => {
+  setShowNoteEditor(false);
+  setEditingNoteId(null);
+  setNoteDraft('');
+};
+
+const saveNote = async () => {
+  const content = noteDraft.trim();
+
+  if (!content) {
+    setNotesError('Please enter some note content.');
+    return;
+  }
+
+  if (content.length > 1000) {
+    setNotesError('Note cannot exceed 1000 characters.');
+    return;
+  }
+
+  try {
+    setSavingNote(true);
+    setNotesError('');
+
+    if (editingNoteId) {
+      await updateExerciseNote(editingNoteId, content);
+    } else {
+      if (!exerciseId) return;
+      await createExerciseNote(exerciseId, content);
+    }
+
+    cancelNoteEditor();
+    await loadNotes();
+  } catch (e: any) {
+    setNotesError(
+      e?.response?.data?.message ??
+      e?.response?.data?.error ??
+      'Could not save note.'
+    );
+  } finally {
+    setSavingNote(false);
+  }
+};
+
+const confirmDeleteNote = (note: ExerciseNote) => {
+  Alert.alert(
+    'Delete note?',
+    'This note will be permanently deleted.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setNotesError('');
+            await deleteExerciseNote(note.id);
+            setNotes((current) =>
+              current.filter((item) => item.id !== note.id)
+            );
+          } catch (e: any) {
+            setNotesError(
+              e?.response?.data?.message ??
+              e?.response?.data?.error ??
+              'Could not delete note.'
+            );
+          }
+        },
+      },
+    ]
+  );
+};
+
+useEffect(() => {
+  loadNotes();
+}, [loadNotes]);
 
   useEffect(() => {
     loadDetails();
@@ -171,6 +299,105 @@ export default function ExerciseDetailsScreen() {
                 </View>
               </View>
             )}
+            <View style={styles.notesSection}>
+  <View style={styles.notesHeader}>
+    <View>
+      <Text style={styles.sectionTitle}>YOUR EXERCISE NOTES</Text>
+      <Text style={styles.notesSubtitle}>
+        Personal reminders for this exercise
+      </Text>
+    </View>
+
+    <Pressable onPress={openAddNote} style={styles.addNoteButton}>
+      <Text style={styles.addNoteButtonText}>+ ADD</Text>
+    </Pressable>
+  </View>
+
+  {notesError ? (
+    <Text style={styles.noteError}>{notesError}</Text>
+  ) : null}
+
+  {notesLoading ? (
+    <ActivityIndicator color={COLORS.primary} />
+  ) : notes.length === 0 ? (
+    <View style={styles.emptyNotes}>
+      <Text style={styles.emptyNotesTitle}>No notes yet</Text>
+      <Text style={styles.emptyNotesText}>
+        Add reminders about technique, intensity or rest.
+      </Text>
+    </View>
+  ) : (
+    notes.map((note) => (
+      <View key={note.id} style={styles.noteCard}>
+        <Text style={styles.noteContent}>{note.content}</Text>
+
+        <View style={styles.noteActions}>
+          <Pressable
+            onPress={() => openEditNote(note)}
+            style={styles.noteAction}
+          >
+            <Text style={styles.noteEditText}>EDIT</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => confirmDeleteNote(note)}
+            style={styles.noteAction}
+          >
+            <Text style={styles.noteDeleteText}>DELETE</Text>
+          </Pressable>
+        </View>
+      </View>
+    ))
+  )}
+
+  {showNoteEditor ? (
+    <View style={styles.noteEditor}>
+      <Text style={styles.noteEditorTitle}>
+        {editingNoteId ? 'EDIT NOTE' : 'NEW NOTE'}
+      </Text>
+
+      <TextInput
+        value={noteDraft}
+        onChangeText={setNoteDraft}
+        placeholder="Write your exercise reminder..."
+        placeholderTextColor={COLORS.muted}
+        multiline
+        maxLength={1000}
+        textAlignVertical="top"
+        style={styles.noteInput}
+      />
+
+      <Text style={styles.noteCharacterCount}>
+        {noteDraft.length}/1000
+      </Text>
+
+      <View style={styles.editorActions}>
+        <Pressable
+          onPress={cancelNoteEditor}
+          disabled={savingNote}
+          style={styles.cancelNoteButton}
+        >
+          <Text style={styles.cancelNoteText}>CANCEL</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={saveNote}
+          disabled={savingNote}
+          style={[
+            styles.saveNoteButton,
+            savingNote && { opacity: 0.6 },
+          ]}
+        >
+          {savingNote ? (
+            <ActivityIndicator color="#101010" size="small" />
+          ) : (
+            <Text style={styles.saveNoteText}>SAVE NOTE</Text>
+          )}
+        </Pressable>
+      </View>
+    </View>
+  ) : null}
+</View>
           </View>
         ) : (
           <View>
@@ -273,4 +500,169 @@ const styles = StyleSheet.create({
   retryButton: { backgroundColor: COLORS.primary, paddingHorizontal: 20, paddingVertical: 11, borderRadius: 9 },
   retryText: { color: '#101010', fontSize: 12, fontWeight: '800' },
   backFallback: { marginTop: 16, padding: 10 },
+  notesSection: {
+  marginTop: 12,
+  marginBottom: 18,
+},
+
+notesHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 14,
+},
+
+notesSubtitle: {
+  color: COLORS.muted,
+  fontSize: 11,
+  marginTop: -7,
+},
+
+addNoteButton: {
+  backgroundColor: COLORS.surfaceBlue || '#18283F',
+  paddingHorizontal: 13,
+  paddingVertical: 9,
+  borderRadius: 9,
+},
+
+addNoteButtonText: {
+  color: COLORS.primary,
+  fontSize: 11,
+  fontWeight: '800',
+},
+
+emptyNotes: {
+  backgroundColor: COLORS.surface,
+  borderRadius: 13,
+  padding: 20,
+  alignItems: 'center',
+},
+
+emptyNotesTitle: {
+  color: COLORS.text,
+  fontSize: 14,
+  fontWeight: '700',
+  marginBottom: 6,
+},
+
+emptyNotesText: {
+  color: COLORS.secondary,
+  fontSize: 12,
+  textAlign: 'center',
+  lineHeight: 18,
+},
+
+noteCard: {
+  backgroundColor: COLORS.surface,
+  borderRadius: 12,
+  padding: 14,
+  marginBottom: 9,
+  borderWidth: 1,
+  borderColor: COLORS.border,
+},
+
+noteContent: {
+  color: COLORS.text,
+  fontSize: 13,
+  lineHeight: 20,
+},
+
+noteActions: {
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  gap: 18,
+  marginTop: 12,
+},
+
+noteAction: {
+  paddingVertical: 5,
+  paddingHorizontal: 3,
+},
+
+noteEditText: {
+  color: COLORS.primary,
+  fontSize: 10,
+  fontWeight: '800',
+},
+
+noteDeleteText: {
+  color: '#E47777',
+  fontSize: 10,
+  fontWeight: '800',
+},
+
+noteEditor: {
+  backgroundColor: COLORS.surface,
+  borderRadius: 13,
+  padding: 14,
+  marginTop: 10,
+  borderWidth: 1,
+  borderColor: COLORS.primary,
+},
+
+noteEditorTitle: {
+  color: COLORS.primary,
+  fontSize: 11,
+  fontWeight: '800',
+  letterSpacing: 1,
+  marginBottom: 12,
+},
+
+noteInput: {
+  minHeight: 100,
+  maxHeight: 180,
+  backgroundColor: COLORS.elevated,
+  color: COLORS.text,
+  borderRadius: 9,
+  padding: 12,
+  fontSize: 13,
+  lineHeight: 19,
+},
+
+noteCharacterCount: {
+  color: COLORS.muted,
+  fontSize: 10,
+  textAlign: 'right',
+  marginTop: 6,
+},
+
+editorActions: {
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  alignItems: 'center',
+  gap: 10,
+  marginTop: 14,
+},
+
+cancelNoteButton: {
+  paddingHorizontal: 14,
+  paddingVertical: 10,
+},
+
+cancelNoteText: {
+  color: COLORS.secondary,
+  fontSize: 11,
+  fontWeight: '800',
+},
+
+saveNoteButton: {
+  minWidth: 100,
+  alignItems: 'center',
+  backgroundColor: COLORS.primary,
+  paddingHorizontal: 16,
+  paddingVertical: 10,
+  borderRadius: 9,
+},
+
+saveNoteText: {
+  color: '#101010',
+  fontSize: 11,
+  fontWeight: '800',
+},
+
+noteError: {
+  color: '#E47777',
+  fontSize: 12,
+  marginBottom: 10,
+},
 });

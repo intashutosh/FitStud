@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
+  Modal,
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
@@ -19,6 +20,7 @@ import {
   addWorkoutSet,
   updateWorkoutSet,
   updateSetCompletion,
+  updateWorkoutSetType,
   deleteWorkoutSet,
   deleteWorkoutExercise,
   getPreviousPerformance,
@@ -66,6 +68,8 @@ export default function ActiveWorkoutScreen() {
   const id = Array.isArray(rawId) ? rawId[0] : rawId;
   const router = useRouter();
 
+
+
   const [workout, setWorkout] = useState<WorkoutDetailsResponse | null>(null);
   const [exercises, setExercises] = useState<ExerciseResponse[]>([]);
   const [previous, setPrevious] = useState<Record<string, WorkoutSetResponse[]>>({});
@@ -75,6 +79,11 @@ export default function ActiveWorkoutScreen() {
   const [busy, setBusy] = useState(false);
 
   const isCompleted = workout?.workout.status === 'COMPLETED';
+
+  const [selectedSet, setSelectedSet] = useState<{
+  workoutExerciseId: string;
+  set: WorkoutSetResponse;
+} | null>(null);
 
   const loadWorkout = useCallback(async () => {
     if (!id) return;
@@ -237,6 +246,66 @@ export default function ActiveWorkoutScreen() {
       setBusy(false);
     }
   }
+
+  async function handleSetTypeChange(
+    workoutExerciseId: string,
+    set: WorkoutSetResponse,
+    setType: WorkoutSetResponse['setType'],
+  ) {
+    try {
+      setBusy(true);
+
+      const updatedSet = await updateWorkoutSetType(
+        id,
+        workoutExerciseId,
+        set.id,
+        setType,
+      );
+
+      patchSet(set.id, { setType: updatedSet.setType });
+    } catch (error: any) {
+      Alert.alert(
+        'Unable to update set type',
+        error?.response?.data?.error || 'Please try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function openSetOptions(
+  workoutExerciseId: string,
+  set: WorkoutSetResponse,
+) {
+  setSelectedSet({ workoutExerciseId, set });
+}
+
+async function selectSetType(
+  setType: WorkoutSetResponse['setType'],
+) {
+  if (!selectedSet) return;
+
+  const { workoutExerciseId, set } = selectedSet;
+  setSelectedSet(null);
+
+  await handleSetTypeChange(workoutExerciseId, set, setType);
+}
+
+function confirmRemoveSelectedSet() {
+  if (!selectedSet) return;
+
+  const { workoutExerciseId, set } = selectedSet;
+  setSelectedSet(null);
+
+  Alert.alert('Remove set?', 'This set will be permanently removed.', [
+    { text: 'Cancel', style: 'cancel' },
+    {
+      text: 'Remove',
+      style: 'destructive',
+      onPress: () => handleDeleteSet(workoutExerciseId, set.id),
+    },
+  ]);
+}
 
   function handleDeleteExercise(workoutExerciseId: string) {
     Alert.alert(
@@ -432,9 +501,23 @@ export default function ActiveWorkoutScreen() {
 
                 return (
                   <View key={set.id} style={[styles.setRow, set.completed && styles.completedRow]}>
-                    <View style={[styles.colSet, styles.setNumber]}>
-                      <Text style={styles.setNumberText}>{set.setNumber}</Text>
-                    </View>
+                    <Pressable
+  style={[styles.colSet, styles.setNumber]}
+  onPress={() => openSetOptions(exercise.id, set)}
+  disabled={isCompleted || busy}
+>
+  <Text style={styles.setNumberText}>
+    {set.setType === 'WARM_UP'
+      ? 'W'
+      : set.setType === 'FAILURE'
+        ? 'F'
+        : set.setType === 'DROP'
+          ? 'D'
+          : item.sets
+              .slice(0, index + 1)
+              .filter((s) => s.setType === 'NORMAL').length}
+  </Text>
+</Pressable>
 
                     <Pressable
                       style={styles.colPrev}
@@ -477,17 +560,6 @@ export default function ActiveWorkoutScreen() {
                         <Text style={styles.checkText}>{set.completed ? '✓' : ''}</Text>
                       </Pressable>
                     </View>
-
-                    {!isCompleted && (
-                      <Pressable
-                        onPress={() => handleDeleteSet(exercise.id, set.id)}
-                        style={styles.deleteSetButton}
-                        disabled={busy}
-                        hitSlop={6}
-                      >
-                        <Text style={styles.deleteSetText}>×</Text>
-                      </Pressable>
-                    )}
                   </View>
                 );
               })}
@@ -519,6 +591,66 @@ export default function ActiveWorkoutScreen() {
           </Pressable>
         )}
       </ScrollView>
+      <Modal
+  visible={selectedSet !== null}
+  transparent
+  animationType="fade"
+  onRequestClose={() => setSelectedSet(null)}
+>
+  <Pressable
+    style={styles.modalOverlay}
+    onPress={() => setSelectedSet(null)}
+  >
+    <Pressable
+      style={styles.setOptionsCard}
+      onPress={(event) => event.stopPropagation()}
+    >
+      <Text style={styles.setOptionsTitle}>Set options</Text>
+      <Text style={styles.setOptionsSubtitle}>
+        Choose how this set should be classified.
+      </Text>
+
+      {([
+        { type: 'WARM_UP', label: 'W', title: 'Warm-up' },
+        { type: 'NORMAL', label: '1', title: 'Normal' },
+        { type: 'FAILURE', label: 'F', title: 'Failure' },
+        { type: 'DROP', label: 'D', title: 'Drop set' },
+      ] as const).map((option) => (
+        <Pressable
+          key={option.type}
+          style={[
+            styles.setOption,
+            selectedSet?.set.setType === option.type &&
+              styles.selectedSetOption,
+          ]}
+          disabled={busy}
+          onPress={() => selectSetType(option.type)}
+        >
+          <Text style={styles.setOptionLabel}>{option.label}</Text>
+          <Text style={styles.setOptionTitle}>{option.title}</Text>
+          {selectedSet?.set.setType === option.type && (
+            <Text style={styles.optionCheck}>✓</Text>
+          )}
+        </Pressable>
+      ))}
+
+      <Pressable
+        style={styles.removeSetOption}
+        disabled={busy}
+        onPress={confirmRemoveSelectedSet}
+      >
+        <Text style={styles.removeSetOptionText}>×  Remove Set</Text>
+      </Pressable>
+
+      <Pressable
+        style={styles.cancelSetOption}
+        onPress={() => setSelectedSet(null)}
+      >
+        <Text style={styles.cancelSetOptionText}>Cancel</Text>
+      </Pressable>
+    </Pressable>
+  </Pressable>
+</Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -541,6 +673,111 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.surfaceSubtle,
   },
+  deleteSetButton: {
+  width: 24,
+  height: 24,
+  borderRadius: 7,
+  borderWidth: 1,
+  borderColor: colors.danger,
+  backgroundColor: 'rgba(228, 119, 119, 0.10)',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+deleteSetText: {
+  color: colors.danger,
+  fontSize: 18,
+  fontWeight: '700',
+  lineHeight: 21,
+},
+
+modalOverlay: {
+  flex: 1,
+  backgroundColor: 'rgba(0,0,0,0.7)',
+  justifyContent: 'center',
+  alignItems: 'center',
+  padding: 24,
+},
+
+setOptionsCard: {
+  width: '100%',
+  maxWidth: 380,
+  backgroundColor: colors.surface,
+  borderRadius: 16,
+  padding: 20,
+},
+
+setOptionsTitle: {
+  color: colors.text,
+  fontSize: 18,
+  fontWeight: '900',
+},
+
+setOptionsSubtitle: {
+  color: colors.textSecondary,
+  fontSize: 12,
+  marginTop: 5,
+  marginBottom: 16,
+},
+
+setOption: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  padding: 13,
+  borderRadius: 9,
+  backgroundColor: colors.surfaceSubtle,
+  marginBottom: 8,
+},
+
+selectedSetOption: {
+  borderWidth: 1,
+  borderColor: colors.primary,
+  backgroundColor: colors.surfaceBlue,
+},
+
+setOptionLabel: {
+  width: 32,
+  color: colors.primary,
+  fontSize: 14,
+  fontWeight: '900',
+},
+
+setOptionTitle: {
+  flex: 1,
+  color: colors.text,
+  fontSize: 13,
+  fontWeight: '700',
+},
+
+optionCheck: {
+  color: colors.primary,
+  fontWeight: '900',
+},
+
+removeSetOption: {
+  padding: 13,
+  alignItems: 'center',
+  marginTop: 5,
+},
+
+removeSetOptionText: {
+  color: colors.danger,
+  fontSize: 13,
+  fontWeight: '800',
+},
+
+cancelSetOption: {
+  padding: 12,
+  alignItems: 'center',
+  borderTopWidth: 1,
+  borderTopColor: colors.surfaceSubtle,
+},
+
+cancelSetOptionText: {
+  color: colors.textSecondary,
+  fontSize: 13,
+  fontWeight: '700',
+},
   backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
   topTitle: { color: colors.text, fontSize: 11, fontWeight: '900' },
   finishText: { color: colors.primary, fontSize: 12, fontWeight: '900' },

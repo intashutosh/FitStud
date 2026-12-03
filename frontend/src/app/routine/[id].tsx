@@ -22,7 +22,16 @@ import {
 } from '@/api/routine.api';
 import { getExerciseCatalog } from '@/api/exercise.api';
 import { startWorkoutFromRoutine } from '@/api/workout.api';
-import { ExerciseResponse } from '@/types/exercise';
+import { ExerciseResponse, ExerciseNote, } from '@/types/exercise';
+
+import {
+  createRoutineNote,
+  getRoutineNotes,
+  updateExerciseNote,
+  deleteExerciseNote,
+} from '@/api/exerciseNotes.api';
+
+
 import {
   RoutineDetailsResponse,
   RoutineExerciseResponse,
@@ -52,6 +61,15 @@ export default function RoutineBuilderScreen() {
   const [saving, setSaving] = useState(false);
   const [starting, setStarting] = useState(false);
 
+  const [routineNotes, setRoutineNotes] = useState<
+  Record<string, ExerciseNote[]>
+>({});
+
+const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
+const [noteDraft, setNoteDraft] = useState('');
+const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+const [savingNote, setSavingNote] = useState(false);
+
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -70,6 +88,16 @@ export default function RoutineBuilderScreen() {
 
       setDetails(routineData);
       setCatalog(exerciseData);
+
+      const notesEntries = await Promise.all(
+        routineData.exercises.map(async (routineExercise) => {
+          const notes = await getRoutineNotes(routineExercise.id);
+          return [routineExercise.id, notes] as const;
+
+        }),
+      );
+
+    setRoutineNotes(Object.fromEntries(notesEntries));
     } catch (error: any) {
       Alert.alert(
         'Could not load routine',
@@ -254,72 +282,239 @@ export default function RoutineBuilderScreen() {
     }
   };
 
-  const renderRoutineExercise = ({
-    item,
-    index,
-  }: {
-    item: RoutineExerciseResponse;
-    index: number;
-  }) => (
-    <View style={styles.exerciseCard}>
+  const handleSaveRoutineNote = async (routineExerciseId: string) => {
+  const content = noteDraft.trim();
 
-      <View style={styles.exerciseImageWrap}>
-    <ExerciseImage
-      repdbId={exerciseById.get(item.exerciseId)?.repdbId}
-      size={54}
-    />
-  </View>
+  if (!content) {
+    Alert.alert('Note required', 'Enter some note content.');
+    return;
+  }
 
-      <View style={styles.positionBox}>
-        <Text style={styles.positionText}>{index + 1}</Text>
-      </View>
+  try {
+    setSavingNote(true);
 
-      <View style={styles.exerciseInfo}>
-        <Pressable onPress={() => router.push(`/exercise/${item.exerciseId}`)} hitSlop={6}>
-          <Text style={styles.exerciseName}>{item.exerciseName}</Text>
-        </Pressable>
-        {item.notes ? (
-          <Text style={styles.exerciseNotes}>{item.notes}</Text>
-        ) : (
-          <Text style={styles.exerciseSubtext}>Exercise</Text>
-        )}
-      </View>
+    if (editingNoteId) {
+      const updated = await updateExerciseNote(editingNoteId, content);
 
-      <View style={styles.exerciseActions}>
-        <Pressable
-          style={[
-            styles.orderButton,
-            index === 0 && styles.inactiveButton,
-          ]}
-          disabled={index === 0 || saving}
-          onPress={() => handleMoveExercise(item, -1)}
-        >
-          <Text style={styles.orderButtonText}>↑</Text>
-        </Pressable>
+      setRoutineNotes((current) => ({
+        ...current,
+        [routineExerciseId]: (current[routineExerciseId] ?? []).map((note) =>
+          note.id === updated.id ? updated : note,
+        ),
+      }));
+    } else {
+      const created = await createRoutineNote(routineExerciseId, content);
 
-        <Pressable
-          style={[
-            styles.orderButton,
-            index === (details?.exercises.length ?? 0) - 1 &&
-              styles.inactiveButton,
-          ]}
-          disabled={
-            index === (details?.exercises.length ?? 0) - 1 || saving
+      setRoutineNotes((current) => ({
+        ...current,
+        [routineExerciseId]: [
+          ...(current[routineExerciseId] ?? []),
+          created,
+        ],
+      }));
+    }
+
+    setNoteDraft('');
+    setEditingNoteId(null);
+  } catch (error: any) {
+    Alert.alert(
+      'Could not save note',
+      error?.response?.data?.error ?? 'Please try again.',
+    );
+  } finally {
+    setSavingNote(false);
+  }
+};
+
+const handleEditRoutineNote = (note: ExerciseNote) => {
+  setEditingNoteId(note.id);
+  setNoteDraft(note.content);
+};
+
+const handleDeleteRoutineNote = (routineExerciseId: string, noteId: string) => {
+  Alert.alert('Delete note?', 'This note will be permanently deleted.', [
+    { text: 'Cancel', style: 'cancel' },
+    {
+      text: 'Delete',
+      style: 'destructive',
+      onPress: async () => {
+        try {
+          await deleteExerciseNote(noteId);
+
+          setRoutineNotes((current) => ({
+            ...current,
+            [routineExerciseId]: (current[routineExerciseId] ?? []).filter(
+              (note) => note.id !== noteId,
+            ),
+          }));
+
+          if (editingNoteId === noteId) {
+            setEditingNoteId(null);
+            setNoteDraft('');
           }
-          onPress={() => handleMoveExercise(item, 1)}
+        } catch (error: any) {
+          Alert.alert(
+            'Could not delete note',
+            error?.response?.data?.error ?? 'Please try again.',
+          );
+        }
+      },
+    },
+  ]);
+};
+
+  const renderRoutineExercise = ({
+  item,
+  index,
+}: {
+  item: RoutineExerciseResponse;
+  index: number;
+}) => {
+  const notes = routineNotes[item.id] ?? [];
+  const notesExpanded = expandedNotesId === item.id;
+
+  return (
+    <View style={styles.exerciseWrapper}>
+      <View style={styles.exerciseCard}>
+        <View style={styles.exerciseImageWrap}>
+          <ExerciseImage
+            repdbId={exerciseById.get(item.exerciseId)?.repdbId}
+            size={54}
+          />
+        </View>
+
+        <View style={styles.positionBox}>
+          <Text style={styles.positionText}>{index + 1}</Text>
+        </View>
+
+        <View style={styles.exerciseInfo}>
+          <Pressable
+            onPress={() => router.push(`/exercise/${item.exerciseId}`)}
+            hitSlop={6}
+          >
+            <Text style={styles.exerciseName}>{item.exerciseName}</Text>
+          </Pressable>
+          {item.notes ? (
+            <Text style={styles.exerciseNotes}>{item.notes}</Text>
+          ) : (
+            <Text style={styles.exerciseSubtext}>Exercise</Text>
+          )}
+        </View>
+
+        <View style={styles.exerciseActions}>
+          <Pressable
+            style={[
+              styles.orderButton,
+              index === 0 && styles.inactiveButton,
+            ]}
+            disabled={index === 0 || saving}
+            onPress={() => handleMoveExercise(item, -1)}
+          >
+            <Text style={styles.orderButtonText}>↑</Text>
+          </Pressable>
+
+          <Pressable
+            style={[
+              styles.orderButton,
+              index === (details?.exercises.length ?? 0) - 1 &&
+                styles.inactiveButton,
+            ]}
+            disabled={
+              index === (details?.exercises.length ?? 0) - 1 || saving
+            }
+            onPress={() => handleMoveExercise(item, 1)}
+          >
+            <Text style={styles.orderButtonText}>↓</Text>
+          </Pressable>
+
+          <Pressable
+            style={styles.removeButton}
+            onPress={() => handleRemoveExercise(item)}
+          >
+            <Text style={styles.removeButtonText}>✕</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={styles.routineNotesSection}>
+        <Pressable
+          style={styles.routineNotesHeader}
+          onPress={() => {
+            setExpandedNotesId(notesExpanded ? null : item.id);
+            setEditingNoteId(null);
+            setNoteDraft('');
+          }}
         >
-          <Text style={styles.orderButtonText}>↓</Text>
+          <Text style={styles.routineNotesTitle}>
+            Notes ({notes.length})
+          </Text>
+          <Text style={styles.routineNotesToggle}>
+            {notesExpanded ? '−' : '+'}
+          </Text>
         </Pressable>
 
-        <Pressable
-          style={styles.removeButton}
-          onPress={() => handleRemoveExercise(item)}
-        >
-          <Text style={styles.removeButtonText}>✕</Text>
-        </Pressable>
+        {notesExpanded && (
+          <View style={styles.routineNotesContent}>
+            {notes.map((note) => (
+              <View key={note.id} style={styles.routineNoteRow}>
+                <Text style={styles.routineNoteText}>{note.content}</Text>
+
+                <View style={styles.routineNoteActions}>
+                  <Pressable onPress={() => handleEditRoutineNote(note)}>
+                    <Text style={styles.routineNoteAction}>Edit</Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => handleDeleteRoutineNote(item.id, note.id)}
+                  >
+                    <Text style={styles.routineNoteDelete}>Delete</Text>
+                  </Pressable>
+                </View>
+              </View>
+            ))}
+
+            <TextInput
+              value={noteDraft}
+              onChangeText={setNoteDraft}
+              placeholder={
+                editingNoteId ? 'Edit note...' : 'Add a reminder...'
+              }
+              placeholderTextColor={COLORS.muted}
+              style={styles.routineNoteInput}
+              multiline
+              maxLength={1000}
+            />
+
+            <View style={styles.routineNoteFooter}>
+              <Pressable
+                onPress={() => {
+                  setEditingNoteId(null);
+                  setNoteDraft('');
+                }}
+              >
+                <Text style={styles.routineNoteCancel}>Clear</Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.routineNoteSave}
+                disabled={savingNote}
+                onPress={() => handleSaveRoutineNote(item.id)}
+              >
+                {savingNote ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <Text style={styles.routineNoteSaveText}>
+                    {editingNoteId ? 'Update note' : 'Add note'}
+                  </Text>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        )}
       </View>
     </View>
   );
+};
 
   if (loading) {
     return (
@@ -601,6 +796,117 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
   },
+  exerciseWrapper: {
+  marginBottom: 12,
+},
+
+routineNotesSection: {
+  backgroundColor: COLORS.surface,
+  borderWidth: 1,
+  borderColor: COLORS.border,
+  borderTopWidth: 0,
+  borderBottomLeftRadius: 14,
+  borderBottomRightRadius: 14,
+  marginTop: -10,
+  paddingHorizontal: 13,
+  paddingBottom: 10,
+},
+
+routineNotesHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  paddingVertical: 10,
+},
+
+routineNotesTitle: {
+  color: COLORS.secondary,
+  fontSize: 12,
+  fontWeight: '700',
+},
+
+routineNotesToggle: {
+  color: COLORS.primary,
+  fontSize: 20,
+  fontWeight: '700',
+},
+
+routineNotesContent: {
+  paddingBottom: 5,
+},
+
+routineNoteRow: {
+  backgroundColor: COLORS.elevated,
+  borderRadius: 9,
+  padding: 10,
+  marginBottom: 8,
+},
+
+routineNoteText: {
+  color: COLORS.text,
+  fontSize: 13,
+  lineHeight: 19,
+},
+
+routineNoteActions: {
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  gap: 16,
+  marginTop: 8,
+},
+
+routineNoteAction: {
+  color: COLORS.primary,
+  fontSize: 11,
+  fontWeight: '700',
+},
+
+routineNoteDelete: {
+  color: COLORS.danger,
+  fontSize: 11,
+  fontWeight: '700',
+},
+
+routineNoteInput: {
+  backgroundColor: COLORS.elevated,
+  borderWidth: 1,
+  borderColor: COLORS.border,
+  borderRadius: 10,
+  color: COLORS.text,
+  fontSize: 13,
+  minHeight: 65,
+  padding: 11,
+  textAlignVertical: 'top',
+},
+
+routineNoteFooter: {
+  flexDirection: 'row',
+  justifyContent: 'flex-end',
+  alignItems: 'center',
+  gap: 15,
+  marginTop: 10,
+},
+
+routineNoteCancel: {
+  color: COLORS.secondary,
+  fontSize: 12,
+  fontWeight: '600',
+},
+
+routineNoteSave: {
+  backgroundColor: COLORS.primary,
+  borderRadius: 8,
+  paddingHorizontal: 14,
+  paddingVertical: 9,
+  minWidth: 90,
+  alignItems: 'center',
+},
+
+routineNoteSaveText: {
+  color: '#FFFFFF',
+  fontSize: 12,
+  fontWeight: '700',
+},
   titleContent: {
     flex: 1,
     paddingRight: 10,

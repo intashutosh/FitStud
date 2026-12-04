@@ -41,7 +41,8 @@ public class WorkoutMapper {
                 workoutExercise.getExercise().getId(),
                 workoutExercise.getExercise().getName(),
                 workoutExercise.getPosition(),
-                workoutExercise.getNotes()
+                workoutExercise.getNotes(),
+                workoutExercise.getRestTimerSeconds()
         );
     }
 

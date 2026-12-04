@@ -55,6 +55,9 @@ public class RoutineExercise {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "rest_timer_seconds", nullable = false)
+    private int restTimerSeconds = 90;
+
     protected RoutineExercise() {
         // Required by JPA
     }
@@ -123,6 +126,16 @@ public class RoutineExercise {
         this.notes = notes;
     }
 
+    public void setRestTimerSeconds(int restTimerSeconds) {
+        if (restTimerSeconds < 0 || restTimerSeconds > 3600) {
+            throw new IllegalArgumentException(
+                    "Rest duration must be between 0 and 3600 seconds"
+            );
+        }
+
+        this.restTimerSeconds = restTimerSeconds;
+    }
+
     public UUID getId() {
         return id;
     }
@@ -145,5 +158,9 @@ public class RoutineExercise {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public int getRestTimerSeconds() {
+        return restTimerSeconds;
     }
 }

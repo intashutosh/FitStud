@@ -1,7 +1,8 @@
 import ExerciseImage from '@/components/ExerciseImage';
 import { colors } from '@/theme/colors';
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import {
+  AppState,
   View,
   ScrollView,
   Pressable,
@@ -62,9 +63,9 @@ type NoteEditor = {
 } | null;
 
 /**
- * Builds the input values from server data, but keeps whatever the user has
- * already typed locally. Without this, refreshing after one action wipes
- * unsaved values in every other set.
+- Builds the input values from server data, but keeps whatever the user has
+- already typed locally. Without this, refreshing after one action wipes
+- unsaved values in every other set.
  */
 function buildValues(data: WorkoutDetailsResponse, current: SetValues): SetValues {
   const values: SetValues = {};
@@ -90,16 +91,32 @@ export default function ActiveWorkoutScreen() {
   const id = Array.isArray(rawId) ? rawId[0] : rawId;
   const router = useRouter();
 
-
   const [notesByExercise, setNotesByExercise] = useState<
     Record<string, WorkoutNoteGroups>
   >({});
+
+  const [now, setNow] = useState(Date.now());
+
+  const [restEndTime, setRestEndTime] = useState<number | null>(null);
+  const [restRemaining, setRestRemaining] = useState(0);
+  const [restExerciseName, setRestExerciseName] = useState('');
+
+  type TimerMode = 'TIMER' | 'STOPWATCH';
+
+  const [timerModalVisible, setTimerModalVisible] = useState(false);
+  const [timerMode, setTimerMode] = useState<TimerMode>('TIMER');
+  const [selectedMinutes, setSelectedMinutes] = useState(1);
+  const [selectedSeconds, setSelectedSeconds] = useState(30);
+  const [customTimerRunning, setCustomTimerRunning] = useState(false);
+  const [customTimerEndTime, setCustomTimerEndTime] = useState<number | null>(null);
+  const [customStopwatchStartedAt, setCustomStopwatchStartedAt] = useState<number | null>(null);
+
+  const [customStopwatchElapsed, setCustomStopwatchElapsed] = useState(0);
 
   const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
   const [noteEditor, setNoteEditor] = useState<NoteEditor>(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
-
 
   const [workout, setWorkout] = useState<WorkoutDetailsResponse | null>(null);
   const [exercises, setExercises] = useState<ExerciseResponse[]>([]);
@@ -111,10 +128,189 @@ export default function ActiveWorkoutScreen() {
 
   const isCompleted = workout?.workout.status === 'COMPLETED';
 
+  // Keep the display updated. Timestamps, not interval increments,
+  // remain the source of truth.
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        setNow(Date.now());
+      }
+    });
+
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (
+      timerMode === 'TIMER' &&
+      customTimerRunning &&
+      customTimerEndTime !== null &&
+      now >= customTimerEndTime
+    ) {
+      setCustomTimerRunning(false);
+      setCustomTimerEndTime(null);
+    }
+  }, [now, timerMode, customTimerRunning, customTimerEndTime]);
+
+  useEffect(() => {
+    if (restEndTime === null) return;
+
+    const remaining = Math.max(
+      0,
+      Math.ceil((restEndTime - now) / 1000),
+    );
+
+    setRestRemaining(remaining);
+
+    if (remaining === 0) {
+      setRestEndTime(null);
+    }
+  }, [now, restEndTime]);
+
   const [selectedSet, setSelectedSet] = useState<{
-  workoutExerciseId: string;
-  set: WorkoutSetResponse;
-} | null>(null);
+    workoutExerciseId: string;
+    set: WorkoutSetResponse;
+  } | null>(null);
+
+  function startRestTimer(seconds: number, exerciseName: string) {
+    if (seconds <= 0) {
+      setRestEndTime(null);
+      setRestRemaining(0);
+      return;
+    }
+
+    setRestExerciseName(exerciseName);
+    setRestRemaining(seconds);
+    setRestEndTime(Date.now() + seconds * 1000);
+  }
+
+  function adjustRestTimer(seconds: number) {
+    if (restEndTime === null) return;
+
+    const newEndTime = Math.max(
+      Date.now(),
+      restEndTime + seconds * 1000,
+    );
+
+    setRestEndTime(newEndTime);
+    setNow(Date.now());
+  }
+
+  function skipRestTimer() {
+    setRestEndTime(null);
+    setRestRemaining(0);
+  }
+
+  function openTimerModal() {
+    setTimerModalVisible(true);
+  }
+
+  function closeTimerModal() {
+    setTimerModalVisible(false);
+  }
+
+  const customTimerRemaining =
+    customTimerEndTime !== null
+      ? Math.max(0, Math.ceil((customTimerEndTime - now) / 1000))
+      : selectedMinutes * 60 + selectedSeconds;
+
+  const customStopwatchTime =
+    customStopwatchElapsed +
+    (customTimerRunning && customStopwatchStartedAt !== null
+      ? Math.floor((now - customStopwatchStartedAt) / 1000)
+      : 0);
+
+  function formatTime(totalSeconds: number) {
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }
+
+  function startCustomTimer() {
+    if (timerMode === 'TIMER') {
+      const duration = selectedMinutes * 60 + selectedSeconds;
+      if (duration <= 0) return;
+
+      setCustomTimerEndTime(Date.now() + duration * 1000);
+      setCustomTimerRunning(true);
+      return;
+    }
+
+    setCustomStopwatchStartedAt(Date.now());
+    setCustomTimerRunning(true);
+  }
+
+  function cancelCustomTimer() {
+    setCustomTimerRunning(false);
+    setCustomTimerEndTime(null);
+  }
+
+  function stopCustomStopwatch() {
+    if (customStopwatchStartedAt !== null) {
+      setCustomStopwatchElapsed((previous) =>
+        previous + Math.floor((Date.now() - customStopwatchStartedAt) / 1000),
+      );
+    }
+
+    setCustomStopwatchStartedAt(null);
+    setCustomTimerRunning(false);
+  }
+
+  function resetCustomTimer() {
+    setCustomTimerRunning(false);
+    setCustomTimerEndTime(null);
+    setCustomStopwatchStartedAt(null);
+    setCustomStopwatchElapsed(0);
+  }
+
+  function adjustCustomTimer(seconds: number) {
+    if (timerMode !== 'TIMER') return;
+
+    if (customTimerRunning && customTimerEndTime !== null) {
+      const newEndTime = Math.max(
+        Date.now(),
+        customTimerEndTime + seconds * 1000,
+      );
+
+      setCustomTimerEndTime(newEndTime);
+      return;
+    }
+
+    const currentDuration = selectedMinutes * 60 + selectedSeconds;
+    const newDuration = Math.max(0, currentDuration + seconds);
+
+    setSelectedMinutes(Math.floor(newDuration / 60));
+    setSelectedSeconds(newDuration % 60);
+  }
+
+  function formatStopwatchTime(totalSeconds: number) {
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    return [hours, minutes, seconds]
+      .map((value) => String(value).padStart(2, '0'))
+      .join(':');
+  }
+
+  const elapsedSeconds = workout
+    ? Math.max(
+        0,
+        Math.floor(
+          (new Date(workout.workout.finishedAt ?? now).getTime() -
+            new Date(workout.workout.startedAt).getTime()) /
+            1000,
+        ),
+      )
+    : 0;
 
   const loadWorkout = useCallback(async () => {
     if (!id) return;
@@ -131,44 +327,46 @@ export default function ActiveWorkoutScreen() {
 
       let routineExerciseByExerciseId = new Map<string, string>();
 
-if (data.workout.sourceRoutineId) {
-  try {
-    const routine = await getRoutineDetails(data.workout.sourceRoutineId);
+      if (data.workout.sourceRoutineId) {
+        try {
+          const routine = await getRoutineDetails(data.workout.sourceRoutineId);
 
-    routineExerciseByExerciseId = new Map(
-      routine.exercises.map((item) => [item.exerciseId, item.id]),
-    );
-  } catch {
-    // The workout remains usable even if inherited routine notes fail to load.
-  }
-}
+          routineExerciseByExerciseId = new Map(
+            routine.exercises.map((item) => [item.exerciseId, item.id]),
+          );
+        } catch {
+          // The workout remains usable even if inherited routine notes fail to load.
+        }
+      }
 
-const noteEntries = await Promise.all(
-  data.exercises.map(async (item) => {
-    const exerciseId = item.exercise.exerciseId;
-    const workoutExerciseId = item.exercise.id;
-    const routineExerciseId = routineExerciseByExerciseId.get(exerciseId);
+      // Derive remaining time from the target timestamp.
 
-    const [exerciseNotes, routineNotes, workoutNotes] = await Promise.all([
-      getExerciseNotes(exerciseId).catch(() => []),
-      routineExerciseId
-        ? getRoutineNotes(routineExerciseId).catch(() => [])
-        : Promise.resolve([]),
-      getWorkoutNotes(workoutExerciseId).catch(() => []),
-    ]);
+      const noteEntries = await Promise.all(
+        data.exercises.map(async (item) => {
+          const exerciseId = item.exercise.exerciseId;
+          const workoutExerciseId = item.exercise.id;
+          const routineExerciseId = routineExerciseByExerciseId.get(exerciseId);
 
-    return [
-      workoutExerciseId,
-      {
-        exercise: exerciseNotes,
-        routine: routineNotes,
-        workout: workoutNotes,
-      },
-    ] as const;
-  }),
-);
+          const [exerciseNotes, routineNotes, workoutNotes] = await Promise.all([
+            getExerciseNotes(exerciseId).catch(() => []),
+            routineExerciseId
+              ? getRoutineNotes(routineExerciseId).catch(() => [])
+              : Promise.resolve([]),
+            getWorkoutNotes(workoutExerciseId).catch(() => []),
+          ]);
 
-setNotesByExercise(Object.fromEntries(noteEntries));
+          return [
+            workoutExerciseId,
+            {
+              exercise: exerciseNotes,
+              routine: routineNotes,
+              workout: workoutNotes,
+            },
+          ] as const;
+        }),
+      );
+
+      setNotesByExercise(Object.fromEntries(noteEntries));
 
       const previousResults = await Promise.all(
         data.exercises.map(async (item) => {
@@ -251,8 +449,8 @@ setNotesByExercise(Object.fromEntries(noteEntries));
   }
 
   /**
-   * The tick does everything: validates, saves the weight/reps, then marks the
-   * set complete. Ticking again un-completes it so the values can be edited.
+- The tick does everything: validates, saves the weight/reps, then marks the
+- set complete. Ticking again un-completes it so the values can be edited.
    */
   async function handleToggleSet(
     workoutExerciseId: string,
@@ -296,6 +494,16 @@ setNotesByExercise(Object.fromEntries(noteEntries));
       await updateSetCompletion(id, workoutExerciseId, set.id, true);
 
       patchSet(set.id, { weightKg: weight, reps, completed: true });
+      const completedExercise = workout?.exercises.find(
+        (item) => item.exercise.id === workoutExerciseId,
+      );
+
+      if (completedExercise) {
+        startRestTimer(
+          completedExercise.exercise.restTimerSeconds,
+          completedExercise.exercise.exerciseName,
+        );
+      }
       setSetValues((current) => ({
         ...current,
         [set.id]: { weight: weightText, reps: repsText },
@@ -346,38 +554,38 @@ setNotesByExercise(Object.fromEntries(noteEntries));
   }
 
   function openSetOptions(
-  workoutExerciseId: string,
-  set: WorkoutSetResponse,
-) {
-  setSelectedSet({ workoutExerciseId, set });
-}
+    workoutExerciseId: string,
+    set: WorkoutSetResponse,
+  ) {
+    setSelectedSet({ workoutExerciseId, set });
+  }
 
-async function selectSetType(
-  setType: WorkoutSetResponse['setType'],
-) {
-  if (!selectedSet) return;
+  async function selectSetType(
+    setType: WorkoutSetResponse['setType'],
+  ) {
+    if (!selectedSet) return;
 
-  const { workoutExerciseId, set } = selectedSet;
-  setSelectedSet(null);
+    const { workoutExerciseId, set } = selectedSet;
+    setSelectedSet(null);
 
-  await handleSetTypeChange(workoutExerciseId, set, setType);
-}
+    await handleSetTypeChange(workoutExerciseId, set, setType);
+  }
 
-function confirmRemoveSelectedSet() {
-  if (!selectedSet) return;
+  function confirmRemoveSelectedSet() {
+    if (!selectedSet) return;
 
-  const { workoutExerciseId, set } = selectedSet;
-  setSelectedSet(null);
+    const { workoutExerciseId, set } = selectedSet;
+    setSelectedSet(null);
 
-  Alert.alert('Remove set?', 'This set will be permanently removed.', [
-    { text: 'Cancel', style: 'cancel' },
-    {
-      text: 'Remove',
-      style: 'destructive',
-      onPress: () => handleDeleteSet(workoutExerciseId, set.id),
-    },
-  ]);
-}
+    Alert.alert('Remove set?', 'This set will be permanently removed.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => handleDeleteSet(workoutExerciseId, set.id),
+      },
+    ]);
+  }
 
   function handleDeleteExercise(workoutExerciseId: string) {
     Alert.alert(
@@ -408,101 +616,101 @@ function confirmRemoveSelectedSet() {
   }
 
   function openWorkoutNoteEditor(workoutExerciseId: string, note?: ExerciseNote) {
-  setNoteEditor({
-    workoutExerciseId,
-    noteId: note?.id ?? null,
-  });
-  setNoteDraft(note?.content ?? '');
-}
-
-function closeWorkoutNoteEditor() {
-  setNoteEditor(null);
-  setNoteDraft('');
-}
-
-async function handleSaveWorkoutNote() {
-  if (!noteEditor || !noteDraft.trim()) {
-    Alert.alert('Note required', 'Enter some note content.');
-    return;
+    setNoteEditor({
+      workoutExerciseId,
+      noteId: note?.id ?? null,
+    });
+    setNoteDraft(note?.content ?? '');
   }
 
-  const { workoutExerciseId, noteId } = noteEditor;
-  const content = noteDraft.trim();
+  function closeWorkoutNoteEditor() {
+    setNoteEditor(null);
+    setNoteDraft('');
+  }
 
-  try {
-    setSavingNote(true);
-
-    if (noteId) {
-      const updated = await updateExerciseNote(noteId, content);
-
-      setNotesByExercise((current) => ({
-        ...current,
-        [workoutExerciseId]: {
-          ...current[workoutExerciseId],
-          workout: (current[workoutExerciseId]?.workout ?? []).map((note) =>
-            note.id === updated.id ? updated : note,
-          ),
-        },
-      }));
-    } else {
-      const created = await createWorkoutNote(workoutExerciseId, content);
-
-      setNotesByExercise((current) => ({
-        ...current,
-        [workoutExerciseId]: {
-          ...current[workoutExerciseId],
-          workout: [
-            ...(current[workoutExerciseId]?.workout ?? []),
-            created,
-          ],
-        },
-      }));
+  async function handleSaveWorkoutNote() {
+    if (!noteEditor || !noteDraft.trim()) {
+      Alert.alert('Note required', 'Enter some note content.');
+      return;
     }
 
-    closeWorkoutNoteEditor();
-  } catch (error: any) {
-    Alert.alert(
-      'Could not save note',
-      error?.response?.data?.error ?? 'Please try again.',
-    );
-  } finally {
-    setSavingNote(false);
+    const { workoutExerciseId, noteId } = noteEditor;
+    const content = noteDraft.trim();
+
+    try {
+      setSavingNote(true);
+
+      if (noteId) {
+        const updated = await updateExerciseNote(noteId, content);
+
+        setNotesByExercise((current) => ({
+          ...current,
+          [workoutExerciseId]: {
+            ...current[workoutExerciseId],
+            workout: (current[workoutExerciseId]?.workout ?? []).map((note) =>
+              note.id === updated.id ? updated : note,
+            ),
+          },
+        }));
+      } else {
+        const created = await createWorkoutNote(workoutExerciseId, content);
+
+        setNotesByExercise((current) => ({
+          ...current,
+          [workoutExerciseId]: {
+            ...current[workoutExerciseId],
+            workout: [
+              ...(current[workoutExerciseId]?.workout ?? []),
+              created,
+            ],
+          },
+        }));
+      }
+
+      closeWorkoutNoteEditor();
+    } catch (error: any) {
+      Alert.alert(
+        'Could not save note',
+        error?.response?.data?.error ?? 'Please try again.',
+      );
+    } finally {
+      setSavingNote(false);
+    }
   }
-}
 
-function handleDeleteWorkoutNote(workoutExerciseId: string, noteId: string) {
-  Alert.alert('Delete note?', 'This workout note will be permanently deleted.', [
-    { text: 'Cancel', style: 'cancel' },
-    {
-      text: 'Delete',
-      style: 'destructive',
-      onPress: async () => {
-        try {
-          await deleteExerciseNote(noteId);
+  function handleDeleteWorkoutNote(workoutExerciseId: string, noteId: string) {
+    Alert.alert('Delete note?', 'This workout note will be permanently deleted.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await deleteExerciseNote(noteId);
 
-          setNotesByExercise((current) => ({
-            ...current,
-            [workoutExerciseId]: {
-              ...current[workoutExerciseId],
-              workout: (current[workoutExerciseId]?.workout ?? []).filter(
-                (note) => note.id !== noteId,
-              ),
-            },
-          }));
+            setNotesByExercise((current) => ({
+              ...current,
+              [workoutExerciseId]: {
+                ...current[workoutExerciseId],
+                workout: (current[workoutExerciseId]?.workout ?? []).filter(
+                  (note) => note.id !== noteId,
+                ),
+              },
+            }));
 
-          if (noteEditor?.noteId === noteId) {
-            closeWorkoutNoteEditor();
+            if (noteEditor?.noteId === noteId) {
+              closeWorkoutNoteEditor();
+            }
+          } catch (error: any) {
+            Alert.alert(
+              'Could not delete note',
+              error?.response?.data?.error ?? 'Please try again.',
+            );
           }
-        } catch (error: any) {
-          Alert.alert(
-            'Could not delete note',
-            error?.response?.data?.error ?? 'Please try again.',
-          );
-        }
+        },
       },
-    },
-  ]);
-}
+    ]);
+  }
 
   function handleFinishWorkout() {
     if (!workout || workout.workout.status !== 'IN_PROGRESS') return;
@@ -607,6 +815,62 @@ function handleDeleteWorkoutNote(workoutExerciseId: string, noteId: string) {
           </View>
         </View>
 
+        <View style={styles.timerCard}>
+          <View style={styles.timerSection}>
+            <Text style={styles.timerLabel}>WORKOUT DURATION</Text>
+            <Text style={styles.stopwatchValue}>
+              {formatTime(elapsedSeconds)}
+            </Text>
+          </View>
+
+          <View style={styles.timerDivider} />
+
+          <View style={styles.timerSection}>
+            <Text style={styles.timerLabel}>REST TIMER</Text>
+            <Text style={styles.restTimerValue}>
+              {formatTime(restRemaining)}
+            </Text>
+
+            {restEndTime !== null && (
+              <Text style={styles.restExerciseName}>
+                Resting after {restExerciseName}
+              </Text>
+            )}
+
+            <View style={styles.timerActions}>
+              <Pressable
+                style={styles.timerButton}
+                onPress={() => adjustRestTimer(-15)}
+                disabled={restEndTime === null}
+              >
+                <Text style={styles.timerButtonText}>−15s</Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.timerButton}
+                onPress={() => adjustRestTimer(15)}
+                disabled={restEndTime === null}
+              >
+                <Text style={styles.timerButtonText}>+15s</Text>
+              </Pressable>
+
+              <Pressable
+                style={styles.timerButton}
+                onPress={skipRestTimer}
+                disabled={restEndTime === null}
+              >
+                <Text style={styles.timerButtonText}>SKIP</Text>
+              </Pressable>
+            </View>
+          </View>
+          <Pressable
+            style={styles.openClockButton}
+            onPress={openTimerModal}
+          >
+            <Text style={styles.openClockText}>＋ CLOCK</Text>
+          </Pressable>
+        </View>
+
         {workout.exercises.length === 0 && (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No exercises yet</Text>
@@ -619,17 +883,17 @@ function handleDeleteWorkoutNote(workoutExerciseId: string, noteId: string) {
           const previousSets = previous[exercise.exerciseId] || [];
 
           const noteGroups = notesByExercise[exercise.id] ?? {
-  exercise: [],
-  routine: [],
-  workout: [],
-};
+            exercise: [],
+            routine: [],
+            workout: [],
+          };
 
-const notesExpanded = expandedNotesId === exercise.id;
+          const notesExpanded = expandedNotesId === exercise.id;
 
-const totalNotes =
-  noteGroups.exercise.length +
-  noteGroups.routine.length +
-  noteGroups.workout.length;
+          const totalNotes =
+            noteGroups.exercise.length +
+            noteGroups.routine.length +
+            noteGroups.workout.length;
 
           return (
             <View key={exercise.id} style={styles.exerciseCard}>
@@ -684,22 +948,22 @@ const totalNotes =
                 return (
                   <View key={set.id} style={[styles.setRow, set.completed && styles.completedRow]}>
                     <Pressable
-  style={[styles.colSet, styles.setNumber]}
-  onPress={() => openSetOptions(exercise.id, set)}
-  disabled={isCompleted || busy}
->
-  <Text style={styles.setNumberText}>
-    {set.setType === 'WARM_UP'
-      ? 'W'
-      : set.setType === 'FAILURE'
-        ? 'F'
-        : set.setType === 'DROP'
-          ? 'D'
-          : item.sets
-              .slice(0, index + 1)
-              .filter((s) => s.setType === 'NORMAL').length}
-  </Text>
-</Pressable>
+                      style={[styles.colSet, styles.setNumber]}
+                      onPress={() => openSetOptions(exercise.id, set)}
+                      disabled={isCompleted || busy}
+                    >
+                      <Text style={styles.setNumberText}>
+                        {set.setType === 'WARM_UP'
+                          ? 'W'
+                          : set.setType === 'FAILURE'
+                            ? 'F'
+                            : set.setType === 'DROP'
+                              ? 'D'
+                              : item.sets
+                                  .slice(0, index + 1)
+                                  .filter((s) => s.setType === 'NORMAL').length}
+                      </Text>
+                    </Pressable>
 
                     <Pressable
                       style={styles.colPrev}
@@ -756,124 +1020,122 @@ const totalNotes =
                 </Pressable>
               )}
               <View style={styles.notesSection}>
-  <Pressable
-    style={styles.notesHeader}
-    onPress={() => {
-      setExpandedNotesId(notesExpanded ? null : exercise.id);
-      closeWorkoutNoteEditor();
-    }}
-  >
-    <Text style={styles.notesTitle}>
-      NOTES ({totalNotes})
-    </Text>
-    <Text style={styles.notesToggle}>
-      {notesExpanded ? '−' : '+'}
-    </Text>
-  </Pressable>
+                <Pressable
+                  style={styles.notesHeader}
+                  onPress={() => {
+                    setExpandedNotesId(notesExpanded ? null : exercise.id);
+                    closeWorkoutNoteEditor();
+                  }}
+                >
+                  <Text style={styles.notesTitle}>
+                    NOTES ({totalNotes})
+                  </Text>
+                  <Text style={styles.notesToggle}>
+                    {notesExpanded ? '−' : '+'}
+                  </Text>
+                </Pressable>
 
-  {notesExpanded && (
-    <View>
-      {([
-        {
-          key: 'exercise',
-          title: 'EXERCISE REMINDERS',
-          notes: noteGroups.exercise,
-        },
-        {
-          key: 'routine',
-          title: 'ROUTINE REMINDERS',
-          notes: noteGroups.routine,
-        },
-        {
-          key: 'workout',
-          title: 'THIS WORKOUT',
-          notes: noteGroups.workout,
-        },
-      ] as const).map((group) => (
-        <View key={group.key} style={styles.noteGroup}>
-          <Text style={styles.noteGroupTitle}>{group.title}</Text>
+                {notesExpanded && (
+                  <View>
+                    {([
+                      {
+                        key: 'exercise',
+                        title: 'EXERCISE REMINDERS',
+                        notes: noteGroups.exercise,
+                      },
+                      {
+                        key: 'routine',
+                        title: 'ROUTINE REMINDERS',
+                        notes: noteGroups.routine,
+                      },
+                      {
+                        key: 'workout',
+                        title: 'THIS WORKOUT',
+                        notes: noteGroups.workout,
+                      },
+                    ] as const).map((group) => (
+                      <View key={group.key} style={styles.noteGroup}>
+                        <Text style={styles.noteGroupTitle}>{group.title}</Text>
 
-          {group.notes.length === 0 ? (
-            <Text style={styles.noNotesText}>No notes yet</Text>
-          ) : (
-            group.notes.map((note) => (
-              <View key={note.id} style={styles.noteRow}>
-                <Text style={styles.noteText}>{note.content}</Text>
+                        {group.notes.length === 0 ? (
+                          <Text style={styles.noNotesText}>No notes yet</Text>
+                        ) : (
+                          group.notes.map((note) => (
+                            <View key={note.id} style={styles.noteRow}>
+                              <Text style={styles.noteText}>{note.content}</Text>
 
-                {group.key === 'workout' && !isCompleted && (
-                  <View style={styles.noteActions}>
-                    <Pressable
-                      onPress={() =>
-                        openWorkoutNoteEditor(exercise.id, note)
-                      }
-                    >
-                      <Text style={styles.noteEdit}>Edit</Text>
-                    </Pressable>
+                              {group.key === 'workout' && !isCompleted && (
+                                <View style={styles.noteActions}>
+                                  <Pressable
+                                    onPress={() =>
+                                      openWorkoutNoteEditor(exercise.id, note)
+                                    }
+                                  >
+                                    <Text style={styles.noteEdit}>Edit</Text>
+                                  </Pressable>
 
-                    <Pressable
-                      onPress={() =>
-                        handleDeleteWorkoutNote(exercise.id, note.id)
-                      }
-                    >
-                      <Text style={styles.noteDelete}>Delete</Text>
-                    </Pressable>
+                                  <Pressable
+                                    onPress={() =>
+                                      handleDeleteWorkoutNote(exercise.id, note.id)
+                                    }
+                                  >
+                                    <Text style={styles.noteDelete}>Delete</Text>
+                                  </Pressable>
+                                </View>
+                              )}
+                            </View>
+                          ))
+                        )}
+                      </View>
+                    ))}
+
+                    {!isCompleted && (
+                      <View style={styles.noteEditor}>
+                        {noteEditor?.workoutExerciseId === exercise.id ? (
+                          <>
+                            <TextInput
+                              value={noteDraft}
+                              onChangeText={setNoteDraft}
+                              placeholder="Write a reminder for this workout..."
+                              placeholderTextColor={colors.textSecondary}
+                              style={styles.noteInput}
+                              multiline
+                              maxLength={1000}
+                            />
+
+                            <View style={styles.noteEditorActions}>
+                              <Pressable onPress={closeWorkoutNoteEditor}>
+                                <Text style={styles.noteCancel}>Cancel</Text>
+                              </Pressable>
+
+                              <Pressable
+                                style={styles.noteSaveButton}
+                                disabled={savingNote}
+                                onPress={handleSaveWorkoutNote}
+                              >
+                                {savingNote ? (
+                                  <ActivityIndicator color="#FFFFFF" size="small" />
+                                ) : (
+                                  <Text style={styles.noteSaveText}>
+                                    {noteEditor.noteId ? 'Update note' : 'Save note'}
+                                  </Text>
+                                )}
+                              </Pressable>
+                            </View>
+                          </>
+                        ) : (
+                          <Pressable
+                            style={styles.addNoteButton}
+                            onPress={() => openWorkoutNoteEditor(exercise.id)}
+                          >
+                            <Text style={styles.addNoteText}>+ Add workout note</Text>
+                          </Pressable>
+                        )}
+                      </View>
+                    )}
                   </View>
                 )}
               </View>
-            ))
-          )}
-        </View>
-      ))}
-
-      {!isCompleted && (
-  <View style={styles.noteEditor}>
-    {noteEditor?.workoutExerciseId === exercise.id ? (
-      <>
-        <TextInput
-          value={noteDraft}
-          onChangeText={setNoteDraft}
-          placeholder="Write a reminder for this workout..."
-          placeholderTextColor={colors.textSecondary}
-          style={styles.noteInput}
-          multiline
-          maxLength={1000}
-        />
-
-        <View style={styles.noteEditorActions}>
-          <Pressable onPress={closeWorkoutNoteEditor}>
-            <Text style={styles.noteCancel}>Cancel</Text>
-          </Pressable>
-
-          <Pressable
-            style={styles.noteSaveButton}
-            disabled={savingNote}
-            onPress={handleSaveWorkoutNote}
-          >
-            {savingNote ? (
-              <ActivityIndicator color="#FFFFFF" size="small" />
-            ) : (
-              <Text style={styles.noteSaveText}>
-                {noteEditor.noteId ? 'Update note' : 'Save note'}
-              </Text>
-            )}
-          </Pressable>
-        </View>
-      </>
-    ) : (
-      <Pressable
-        style={styles.addNoteButton}
-        onPress={() => openWorkoutNoteEditor(exercise.id)}
-      >
-        <Text style={styles.addNoteText}>+ Add workout note</Text>
-      </Pressable>
-    )}
-  </View>
-)}
-    </View>
-  )}
-</View>
-
-              
             </View>
           );
         })}
@@ -893,65 +1155,167 @@ const totalNotes =
         )}
       </ScrollView>
       <Modal
-  visible={selectedSet !== null}
-  transparent
-  animationType="fade"
-  onRequestClose={() => setSelectedSet(null)}
->
-  <Pressable
-    style={styles.modalOverlay}
-    onPress={() => setSelectedSet(null)}
-  >
-    <Pressable
-      style={styles.setOptionsCard}
-      onPress={(event) => event.stopPropagation()}
-    >
-      <Text style={styles.setOptionsTitle}>Set options</Text>
-      <Text style={styles.setOptionsSubtitle}>
-        Choose how this set should be classified.
-      </Text>
-
-      {([
-        { type: 'WARM_UP', label: 'W', title: 'Warm-up' },
-        { type: 'NORMAL', label: '1', title: 'Normal' },
-        { type: 'FAILURE', label: 'F', title: 'Failure' },
-        { type: 'DROP', label: 'D', title: 'Drop set' },
-      ] as const).map((option) => (
+        visible={selectedSet !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedSet(null)}
+      >
         <Pressable
-          key={option.type}
-          style={[
-            styles.setOption,
-            selectedSet?.set.setType === option.type &&
-              styles.selectedSetOption,
-          ]}
-          disabled={busy}
-          onPress={() => selectSetType(option.type)}
+          style={styles.modalOverlay}
+          onPress={() => setSelectedSet(null)}
         >
-          <Text style={styles.setOptionLabel}>{option.label}</Text>
-          <Text style={styles.setOptionTitle}>{option.title}</Text>
-          {selectedSet?.set.setType === option.type && (
-            <Text style={styles.optionCheck}>✓</Text>
-          )}
+          <Pressable
+            style={styles.setOptionsCard}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <Text style={styles.setOptionsTitle}>Set options</Text>
+            <Text style={styles.setOptionsSubtitle}>
+              Choose how this set should be classified.
+            </Text>
+
+            {([
+              { type: 'WARM_UP', label: 'W', title: 'Warm-up' },
+              { type: 'NORMAL', label: '1', title: 'Normal' },
+              { type: 'FAILURE', label: 'F', title: 'Failure' },
+              { type: 'DROP', label: 'D', title: 'Drop set' },
+            ] as const).map((option) => (
+              <Pressable
+                key={option.type}
+                style={[
+                  styles.setOption,
+                  selectedSet?.set.setType === option.type &&
+                    styles.selectedSetOption,
+                ]}
+                disabled={busy}
+                onPress={() => selectSetType(option.type)}
+              >
+                <Text style={styles.setOptionLabel}>{option.label}</Text>
+                <Text style={styles.setOptionTitle}>{option.title}</Text>
+                {selectedSet?.set.setType === option.type && (
+                  <Text style={styles.optionCheck}>✓</Text>
+                )}
+              </Pressable>
+            ))}
+
+            <Pressable
+              style={styles.removeSetOption}
+              disabled={busy}
+              onPress={confirmRemoveSelectedSet}
+            >
+              <Text style={styles.removeSetOptionText}>×  Remove Set</Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.cancelSetOption}
+              onPress={() => setSelectedSet(null)}
+            >
+              <Text style={styles.cancelSetOptionText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
         </Pressable>
-      ))}
-
-      <Pressable
-        style={styles.removeSetOption}
-        disabled={busy}
-        onPress={confirmRemoveSelectedSet}
+      </Modal>
+      <Modal
+        visible={timerModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={closeTimerModal}
       >
-        <Text style={styles.removeSetOptionText}>×  Remove Set</Text>
-      </Pressable>
+        <View style={styles.clockOverlay}>
+          <View style={styles.clockModal}>
+            <View style={styles.clockHeader}>
+              <Text style={styles.clockTitle}>Clock</Text>
 
-      <Pressable
-        style={styles.cancelSetOption}
-        onPress={() => setSelectedSet(null)}
-      >
-        <Text style={styles.cancelSetOptionText}>Cancel</Text>
-      </Pressable>
-    </Pressable>
-  </Pressable>
-</Modal>
+              <Pressable onPress={closeTimerModal}>
+                <Text style={styles.customTimerClose}>✕</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.customTimerTabs}>
+              {(['TIMER', 'STOPWATCH'] as TimerMode[]).map((mode) => (
+                <Pressable
+                  key={mode}
+                  style={[
+                    styles.customTimerTab,
+                    timerMode === mode && styles.customTimerTabActive,
+                  ]}
+                  onPress={() => {
+                    resetCustomTimer();
+                    setTimerMode(mode);
+                  }}
+                >
+                  <Text
+                    style={[
+                      styles.customTimerTabText,
+                      timerMode === mode && styles.customTimerTabTextActive,
+                    ]}
+                  >
+                    {mode}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {timerMode === 'TIMER' && (
+              <View style={styles.durationPicker}>
+                <Pressable onPress={() => adjustCustomTimer(-15)}>
+                  <Text style={styles.durationAdjust}>-15s</Text>
+                </Pressable>
+
+                <View style={styles.durationColumn}>
+                  <Text style={styles.durationValue}>
+                    {formatTime(customTimerRemaining)}
+                  </Text>
+                </View>
+
+                <Pressable onPress={() => adjustCustomTimer(15)}>
+                  <Text style={styles.durationAdjust}>+15s</Text>
+                </Pressable>
+              </View>
+            )}
+
+            {timerMode === 'STOPWATCH' && (
+              <View style={styles.customTimerDisplay}>
+                <Text style={styles.stopwatchDigits}>
+                  {formatStopwatchTime(customStopwatchTime)}
+                </Text>
+              </View>
+            )}
+
+            <View style={styles.customTimerControls}>
+              {timerMode === 'TIMER' ? (
+                <Pressable
+                  style={styles.customTimerStartButton}
+                  onPress={customTimerRunning ? cancelCustomTimer : startCustomTimer}
+                >
+                  <Text style={styles.customTimerStartText}>
+                    {customTimerRunning ? 'CANCEL' : 'START'}
+                  </Text>
+                </Pressable>
+              ) : (
+                <>
+                  {!customTimerRunning && customStopwatchElapsed > 0 && (
+                    <Pressable
+                      style={styles.customTimerSecondaryButton}
+                      onPress={resetCustomTimer}
+                    >
+                      <Text style={styles.customTimerSecondaryText}>RESET</Text>
+                    </Pressable>
+                  )}
+
+                  <Pressable
+                    style={styles.customTimerStartButton}
+                    onPress={customTimerRunning ? stopCustomStopwatch : startCustomTimer}
+                  >
+                    <Text style={styles.customTimerStartText}>
+                      {customTimerRunning ? 'STOP' : 'START'}
+                    </Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -975,110 +1339,361 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.surfaceSubtle,
   },
   deleteSetButton: {
-  width: 24,
-  height: 24,
-  borderRadius: 7,
-  borderWidth: 1,
-  borderColor: colors.danger,
-  backgroundColor: 'rgba(228, 119, 119, 0.10)',
-  alignItems: 'center',
-  justifyContent: 'center',
-},
+    width: 24,
+    height: 24,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: 'rgba(228, 119, 119, 0.10)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 
-deleteSetText: {
-  color: colors.danger,
-  fontSize: 18,
-  fontWeight: '700',
-  lineHeight: 21,
-},
+  stopwatchDigits: {
+    color: '#FFFFFF',
+    fontSize: 38,
+    fontWeight: '400',
+    fontVariant: ['tabular-nums'],
+    textAlign: 'center',
+  },
 
-modalOverlay: {
-  flex: 1,
-  backgroundColor: 'rgba(0,0,0,0.7)',
-  justifyContent: 'center',
-  alignItems: 'center',
-  padding: 24,
-},
+  openClockButton: {
+    marginTop: 16,
+    backgroundColor: '#1C2B40',
+    borderRadius: 12,
+    paddingVertical: 13,
+    alignItems: 'center',
+  },
 
-setOptionsCard: {
-  width: '100%',
-  maxWidth: 380,
-  backgroundColor: colors.surface,
-  borderRadius: 16,
-  padding: 20,
-},
+  openClockText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
 
-setOptionsTitle: {
-  color: colors.text,
-  fontSize: 18,
-  fontWeight: '900',
-},
+  clockOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'flex-end',
+  },
 
-setOptionsSubtitle: {
-  color: colors.textSecondary,
-  fontSize: 12,
-  marginTop: 5,
-  marginBottom: 16,
-},
+  clockModal: {
+    backgroundColor: '#111820',
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    padding: 24,
+    paddingBottom: 36,
+  },
 
-setOption: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  padding: 13,
-  borderRadius: 9,
-  backgroundColor: colors.surfaceSubtle,
-  marginBottom: 8,
-},
+  clockHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
 
-selectedSetOption: {
-  borderWidth: 1,
-  borderColor: colors.primary,
-  backgroundColor: colors.surfaceBlue,
-},
+  clockTitle: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
 
-setOptionLabel: {
-  width: 32,
-  color: colors.primary,
-  fontSize: 14,
-  fontWeight: '900',
-},
+  customTimerClose: {
+    color: '#A0AAB8',
+    fontSize: 22,
+    padding: 4,
+  },
 
-setOptionTitle: {
-  flex: 1,
-  color: colors.text,
-  fontSize: 13,
-  fontWeight: '700',
-},
+  customTimerTabs: {
+    flexDirection: 'row',
+    backgroundColor: '#1A222D',
+    borderRadius: 12,
+    padding: 4,
+    marginTop: 24,
+  },
 
-optionCheck: {
-  color: colors.primary,
-  fontWeight: '900',
-},
+  customTimerTab: {
+    flex: 1,
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderRadius: 9,
+  },
 
-removeSetOption: {
-  padding: 13,
-  alignItems: 'center',
-  marginTop: 5,
-},
+  customTimerTabActive: {
+    backgroundColor: colors.primary,
+  },
 
-removeSetOptionText: {
-  color: colors.danger,
-  fontSize: 13,
-  fontWeight: '800',
-},
+  customTimerTabText: {
+    color: '#9AA5B3',
+    fontSize: 13,
+    fontWeight: '700',
+  },
 
-cancelSetOption: {
-  padding: 12,
-  alignItems: 'center',
-  borderTopWidth: 1,
-  borderTopColor: colors.surfaceSubtle,
-},
+  customTimerTabTextActive: {
+    color: '#FFFFFF',
+  },
 
-cancelSetOptionText: {
-  color: colors.textSecondary,
-  fontSize: 13,
-  fontWeight: '700',
-},
+  durationPicker: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginTop: 28,
+    gap: 24,
+  },
+
+  durationColumn: {
+    alignItems: 'center',
+    gap: 8,
+  },
+
+  durationAdjust: {
+    color: colors.primary,
+    fontSize: 25,
+    fontWeight: '600',
+    paddingHorizontal: 18,
+  },
+
+  durationValue: {
+    color: '#FFFFFF',
+    fontSize: 42,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+
+  durationColon: {
+    color: '#FFFFFF',
+    fontSize: 38,
+    fontWeight: '700',
+    marginBottom: 22,
+  },
+
+  durationLabel: {
+    color: '#7F8A99',
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+
+  customTimerDisplay: {
+    alignItems: 'center',
+    marginTop: 30,
+    marginBottom: 28,
+  },
+
+  customTimerDigits: {
+    color: '#FFFFFF',
+    fontSize: 64,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+
+  customTimerStatus: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+    letterSpacing: 2,
+    marginTop: 8,
+  },
+
+  customTimerControls: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+
+  customTimerSecondaryButton: {
+    flex: 1,
+    backgroundColor: '#25303D',
+    paddingVertical: 17,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+
+  customTimerSecondaryText: {
+    color: '#D0D7E2',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+
+  customTimerStartButton: {
+    flex: 2,
+    backgroundColor: colors.primary,
+    paddingVertical: 17,
+    borderRadius: 14,
+    alignItems: 'center',
+  },
+
+  customTimerStartText: {
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+
+  deleteSetText: {
+    color: colors.danger,
+    fontSize: 18,
+    fontWeight: '700',
+    lineHeight: 21,
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+
+  setOptionsCard: {
+    width: '100%',
+    maxWidth: 380,
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 20,
+  },
+
+  setOptionsTitle: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '900',
+  },
+
+  setOptionsSubtitle: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginTop: 5,
+    marginBottom: 16,
+  },
+
+  setOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 13,
+    borderRadius: 9,
+    backgroundColor: colors.surfaceSubtle,
+    marginBottom: 8,
+  },
+
+  selectedSetOption: {
+    borderWidth: 1,
+    borderColor: colors.primary,
+    backgroundColor: colors.surfaceBlue,
+  },
+
+  setOptionLabel: {
+    width: 32,
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: '900',
+  },
+
+  setOptionTitle: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+
+  optionCheck: {
+    color: colors.primary,
+    fontWeight: '900',
+  },
+
+  removeSetOption: {
+    padding: 13,
+    alignItems: 'center',
+    marginTop: 5,
+  },
+
+  removeSetOptionText: {
+    color: colors.danger,
+    fontSize: 13,
+    fontWeight: '800',
+  },
+
+  cancelSetOption: {
+    padding: 12,
+    alignItems: 'center',
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceSubtle,
+  },
+
+  timerCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.surfaceSubtle,
+    padding: 18,
+    marginBottom: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+
+  timerSection: {
+    flex: 1,
+    alignItems: 'center',
+  },
+
+  timerDivider: {
+    width: 1,
+    height: 75,
+    backgroundColor: colors.surfaceSubtle,
+    marginHorizontal: 12,
+  },
+
+  timerLabel: {
+    color: colors.textSecondary,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 8,
+  },
+
+  stopwatchValue: {
+    color: colors.text,
+    fontSize: 27,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+
+  restTimerValue: {
+    color: colors.primary,
+    fontSize: 27,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
+  },
+
+  restExerciseName: {
+    color: colors.textSecondary,
+    fontSize: 10,
+    marginTop: 4,
+  },
+
+  timerActions: {
+    flexDirection: 'row',
+    gap: 6,
+    marginTop: 12,
+  },
+
+  timerButton: {
+    backgroundColor: colors.surfaceElevated,
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 7,
+  },
+
+  timerButtonText: {
+    color: colors.text,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+
+  cancelSetOptionText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
   backText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
   topTitle: { color: colors.text, fontSize: 11, fontWeight: '900' },
   finishText: { color: colors.primary, fontSize: 12, fontWeight: '900' },
@@ -1108,138 +1723,138 @@ cancelSetOptionText: {
   },
 
   notesSection: {
-  marginTop: 12,
-  borderTopWidth: 1,
-  borderTopColor: colors.surfaceSubtle,
-},
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceSubtle,
+  },
 
-notesHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-  paddingVertical: 12,
-},
+  notesHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 12,
+  },
 
-notesTitle: {
-  color: colors.textSecondary,
-  fontSize: 11,
-  fontWeight: '900',
-  letterSpacing: 0.8,
-},
+  notesTitle: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '900',
+    letterSpacing: 0.8,
+  },
 
-notesToggle: {
-  color: colors.primary,
-  fontSize: 20,
-  fontWeight: '800',
-},
+  notesToggle: {
+    color: colors.primary,
+    fontSize: 20,
+    fontWeight: '800',
+  },
 
-noteGroup: {
-  marginBottom: 14,
-},
+  noteGroup: {
+    marginBottom: 14,
+  },
 
-noteGroupTitle: {
-  color: colors.primary,
-  fontSize: 9,
-  fontWeight: '900',
-  letterSpacing: 0.9,
-  marginBottom: 7,
-},
+  noteGroupTitle: {
+    color: colors.primary,
+    fontSize: 9,
+    fontWeight: '900',
+    letterSpacing: 0.9,
+    marginBottom: 7,
+  },
 
-noNotesText: {
-  color: colors.textSecondary,
-  fontSize: 11,
-  fontStyle: 'italic',
-},
+  noNotesText: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontStyle: 'italic',
+  },
 
-noteRow: {
-  backgroundColor: colors.surfaceSubtle,
-  borderRadius: 9,
-  padding: 10,
-  marginBottom: 7,
-},
+  noteRow: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 9,
+    padding: 10,
+    marginBottom: 7,
+  },
 
-noteText: {
-  color: colors.text,
-  fontSize: 12,
-  lineHeight: 18,
-},
+  noteText: {
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 18,
+  },
 
-noteActions: {
-  flexDirection: 'row',
-  justifyContent: 'flex-end',
-  gap: 16,
-  marginTop: 8,
-},
+  noteActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 16,
+    marginTop: 8,
+  },
 
-noteEdit: {
-  color: colors.primary,
-  fontSize: 11,
-  fontWeight: '700',
-},
+  noteEdit: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
 
-noteDelete: {
-  color: colors.danger,
-  fontSize: 11,
-  fontWeight: '700',
-},
+  noteDelete: {
+    color: colors.danger,
+    fontSize: 11,
+    fontWeight: '700',
+  },
 
-noteEditor: {
-  marginTop: 4,
-},
+  noteEditor: {
+    marginTop: 4,
+  },
 
-noteInput: {
-  backgroundColor: colors.surfaceSubtle,
-  borderWidth: 1,
-  borderColor: colors.surfaceBlue,
-  borderRadius: 9,
-  color: colors.text,
-  minHeight: 65,
-  padding: 11,
-  fontSize: 12,
-  textAlignVertical: 'top',
-},
+  noteInput: {
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.surfaceBlue,
+    borderRadius: 9,
+    color: colors.text,
+    minHeight: 65,
+    padding: 11,
+    fontSize: 12,
+    textAlignVertical: 'top',
+  },
 
-noteEditorActions: {
-  flexDirection: 'row',
-  justifyContent: 'flex-end',
-  alignItems: 'center',
-  gap: 15,
-  marginTop: 9,
-},
+  noteEditorActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 15,
+    marginTop: 9,
+  },
 
-noteCancel: {
-  color: colors.textSecondary,
-  fontSize: 12,
-  fontWeight: '600',
-},
+  noteCancel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
 
-noteSaveButton: {
-  backgroundColor: colors.primary,
-  borderRadius: 8,
-  minWidth: 95,
-  paddingHorizontal: 14,
-  paddingVertical: 9,
-  alignItems: 'center',
-},
+  noteSaveButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 8,
+    minWidth: 95,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    alignItems: 'center',
+  },
 
-noteSaveText: {
-  color: '#FFFFFF',
-  fontSize: 11,
-  fontWeight: '800',
-},
+  noteSaveText: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+  },
 
-addNoteButton: {
-  backgroundColor: colors.surfaceSubtle,
-  borderRadius: 9,
-  paddingVertical: 11,
-  alignItems: 'center',
-},
+  addNoteButton: {
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 9,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
 
-addNoteText: {
-  color: colors.primary,
-  fontSize: 11,
-  fontWeight: '800',
-},
+  addNoteText: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '800',
+  },
 
   emptyCard: {
     backgroundColor: colors.surface,

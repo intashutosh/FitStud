@@ -287,4 +287,25 @@ public class RoutineService {
             exercises.get(i).setPosition(i);
         }
     }
+
+    @Transactional
+    public RoutineExerciseResponse updateExerciseRestTimer(
+            UUID userId,
+            UUID routineId,
+            UUID exerciseId,
+            int restTimerSeconds
+    ) {
+        Routine routine = findOwnedRoutine(userId, routineId);
+
+        RoutineExercise routineExercise = routineExerciseRepository
+                .findByRoutine_IdAndExercise_Id(routineId, exerciseId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Routine exercise not found"));
+
+        routineExercise.setRestTimerSeconds(restTimerSeconds);
+
+        return routineMapper.toExerciseResponse(
+                routineExerciseRepository.save(routineExercise)
+        );
+    }
 }

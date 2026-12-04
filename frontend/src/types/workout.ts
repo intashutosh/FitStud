@@ -32,6 +32,7 @@ export interface WorkoutExerciseResponse {
   exerciseName: string;
   position: number;
   notes: string | null;
+  restTimerSeconds: number;
 }
 
 export interface WorkoutSetResponse {

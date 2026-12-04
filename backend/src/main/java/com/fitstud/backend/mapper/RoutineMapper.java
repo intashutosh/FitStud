@@ -29,7 +29,9 @@ public class RoutineMapper {
                 routineExercise.getExercise().getId(),
                 routineExercise.getExercise().getName(),
                 routineExercise.getPosition(),
-                routineExercise.getNotes()
+                routineExercise.getNotes(),
+                routineExercise.getRestTimerSeconds()
+
         );
     }
 

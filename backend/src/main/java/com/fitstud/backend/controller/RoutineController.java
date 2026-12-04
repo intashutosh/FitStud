@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import com.fitstud.backend.dto.routine.UpdateRestTimerRequest;
 
 import java.util.List;
 import java.util.UUID;
@@ -136,5 +137,21 @@ public class RoutineController {
         );
 
         return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{routineId}/exercises/{exerciseId}/rest-timer")
+    public RoutineExerciseResponse updateExerciseRestTimer(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable UUID routineId,
+            @PathVariable UUID exerciseId,
+            @Valid @RequestBody UpdateRestTimerRequest request
+    ) {
+        return routineService.updateExerciseRestTimer(
+                        getUserId(userDetails),
+                        routineId,
+                        exerciseId,
+                        request.restTimerSeconds()
+
+        );
     }
 }

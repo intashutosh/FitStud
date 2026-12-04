@@ -7,5 +7,6 @@ public record WorkoutExerciseResponse(
         UUID exerciseId,
         String exerciseName,
         int position,
-        String notes
+        String notes,
+        int restTimerSeconds
 ) {}

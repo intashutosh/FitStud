@@ -7,5 +7,6 @@ public record RoutineExerciseResponse(
         UUID exerciseId,
         String exerciseName,
         int position,
-        String notes
+        String notes,
+        int restTimerSeconds
 ) {}

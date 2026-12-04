@@ -40,4 +40,9 @@ public interface WorkoutExerciseRepository
 
     Optional<WorkoutExercise>
     findTopByWorkout_IdOrderByPositionDesc(UUID workoutId);
+
+    Optional<WorkoutExercise> findByWorkout_IdAndExercise_Id(
+            UUID workoutId,
+            UUID exerciseId
+    );
 }

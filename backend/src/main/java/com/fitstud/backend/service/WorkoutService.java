@@ -92,14 +92,20 @@ public class WorkoutService {
 
         List<WorkoutExercise> workoutExercises =
                 routineExercises.stream()
-                        .map(routineExercise ->
-                                WorkoutExercise.create(
-                                        workout,
-                                        routineExercise.getExercise(),
-                                        routineExercise.getPosition(),
-                                        routineExercise.getNotes()
-                                )
-                        )
+                        .map(routineExercise -> {
+                            WorkoutExercise workoutExercise = WorkoutExercise.create(
+                                    workout,
+                                    routineExercise.getExercise(),
+                                    routineExercise.getPosition(),
+                                    routineExercise.getNotes()
+                            );
+
+                            workoutExercise.setRestTimerSeconds(
+                                    routineExercise.getRestTimerSeconds()
+                            );
+
+                            return workoutExercise;
+                        })
                         .toList();
 
         workoutExerciseRepository.saveAll(workoutExercises);
@@ -685,5 +691,35 @@ public class WorkoutService {
                 .stream()
                 .map(workoutMapper::toWorkoutResponse)
                 .toList();
+    }
+
+    @Transactional
+    public WorkoutExerciseResponse updateExerciseRestTimer(
+            UUID userId,
+            UUID workoutId,
+            UUID exerciseId,
+            int restTimerSeconds
+    ) {
+        Workout workout = workoutRepository
+                .findByIdAndUserIdForUpdate(workoutId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Workout not found"));
+
+        if (workout.getStatus() != WorkoutStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "Cannot modify a completed workout"
+            );
+        }
+
+        WorkoutExercise workoutExercise = workoutExerciseRepository
+                .findByWorkout_IdAndExercise_Id(workoutId, exerciseId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Workout exercise not found"));
+
+        workoutExercise.setRestTimerSeconds(restTimerSeconds);
+
+        return workoutMapper.toWorkoutExerciseResponse(
+                workoutExerciseRepository.save(workoutExercise)
+        );
     }
 }

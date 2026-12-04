@@ -5,6 +5,7 @@ import com.fitstud.backend.dto.workout.*;
 import com.fitstud.backend.service.WorkoutService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -181,5 +182,21 @@ public class WorkoutController {
             @PathVariable UUID workoutId) {
         return workoutService.finishWorkout(
                 getUserId(userDetails), workoutId);
+    }
+
+    @PatchMapping("/{workoutId}/exercises/{exerciseId}/rest-timer")
+    public WorkoutExerciseResponse updateExerciseRestTimer(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable UUID workoutId,
+            @PathVariable UUID exerciseId,
+            @Valid @RequestBody UpdateRestTimerRequest request
+    ) {
+        return workoutService.updateExerciseRestTimer(
+                        getUserId(userDetails),
+                        workoutId,
+                        exerciseId,
+                        request.restTimerSeconds()
+
+        );
     }
 }

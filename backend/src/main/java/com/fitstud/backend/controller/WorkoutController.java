@@ -18,7 +18,7 @@ import java.util.UUID;
 public class WorkoutController {
 
     private final WorkoutService workoutService;
-
+    
     public WorkoutController(WorkoutService workoutService) {
         this.workoutService = workoutService;
     }

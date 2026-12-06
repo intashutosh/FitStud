@@ -100,6 +100,19 @@ export async function deleteWorkoutExercise(
   );
 }
 
+export async function updateWorkoutExerciseRestTimer(
+  workoutId: string,
+  workoutExerciseId: string,
+  restTimerSeconds: number
+): Promise<WorkoutExerciseResponse> {
+  const response = await api.patch<WorkoutExerciseResponse>(
+    `/workouts/${workoutId}/exercises/${workoutExerciseId}/rest-timer`,
+    { restTimerSeconds }
+  );
+
+  return response.data;
+}
+
 // This endpoint expects the catalog exercise ID, not the workout-exercise ID.
 export async function getPreviousPerformance(
   workoutId: string,

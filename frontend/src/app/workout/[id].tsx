@@ -39,6 +39,7 @@ import {
   deleteWorkoutExercise,
   getPreviousPerformance,
   finishWorkout,
+  updateWorkoutExerciseRestTimer,
 } from '@/api/workout.api';
 
 import { getExerciseCatalog } from '@/api/exercise.api';
@@ -182,6 +183,14 @@ export default function ActiveWorkoutScreen() {
   const [restTotalSeconds, setRestTotalSeconds] = useState(0);
   const [restRemaining, setRestRemaining] = useState(0);
   const [restExerciseName, setRestExerciseName] = useState('');
+
+  const [restTimerEditor, setRestTimerEditor] = useState<{
+  workoutExerciseId: string;
+  exerciseName: string;
+  seconds: string;
+} | null>(null);
+
+const [savingRestTimer, setSavingRestTimer] = useState(false);
 
   const [clockModalVisible, setClockModalVisible] = useState(false);
   const [clockMode, setClockMode] = useState<ClockMode>('TIMER');
@@ -681,6 +690,59 @@ export default function ActiveWorkoutScreen() {
     );
   }
 
+  async function handleSaveRestTimer() {
+  if (!restTimerEditor) return;
+
+  const seconds = Number(restTimerEditor.seconds);
+
+  if (
+    !Number.isInteger(seconds) ||
+    seconds < 0 ||
+    seconds > 3600
+  ) {
+    Alert.alert('Invalid duration', 'Enter a value between 0 and 3600 seconds.');
+    return;
+  }
+
+  try {
+    setSavingRestTimer(true);
+
+    const updated = await updateWorkoutExerciseRestTimer(
+      id,
+      restTimerEditor.workoutExerciseId,
+      seconds,
+    );
+
+    setWorkout((current) =>
+      current
+        ? {
+            ...current,
+            exercises: current.exercises.map((item) =>
+              item.exercise.id === updated.id
+                ? {
+                    ...item,
+                    exercise: {
+                      ...item.exercise,
+                      restTimerSeconds: updated.restTimerSeconds,
+                    },
+                  }
+                : item,
+            ),
+          }
+        : current,
+    );
+
+    setRestTimerEditor(null);
+  } catch (error: any) {
+    Alert.alert(
+      'Unable to update rest timer',
+      error?.response?.data?.error || 'Please try again.',
+    );
+  } finally {
+    setSavingRestTimer(false);
+  }
+}
+
   function openWorkoutNoteEditor(workoutExerciseId: string, note?: ExerciseNote) {
     setNoteEditor({
       workoutExerciseId,
@@ -1007,12 +1069,31 @@ export default function ActiveWorkoutScreen() {
               </Pressable>
 
               {/* Rest Timer Info Row (Hevy style) */}
-              <View style={styles.restInfoRow}>
-                <TimerSmallIcon color={HEVY_BLUE} size={14} />
-                <Text style={styles.restInfoText}>
-                  Rest Timer: {formatRestDurationLabel(exercise.restTimerSeconds)}
-                </Text>
-              </View>
+              {!isCompleted ? (
+  <Pressable
+    style={styles.restInfoRow}
+    onPress={() =>
+      setRestTimerEditor({
+        workoutExerciseId: exercise.id,
+        exerciseName: exercise.exerciseName,
+        seconds: String(exercise.restTimerSeconds),
+      })
+    }
+  >
+    <TimerSmallIcon color={HEVY_BLUE} size={14} />
+    <Text style={styles.restInfoText}>
+      Rest Timer: {formatRestDurationLabel(exercise.restTimerSeconds)}
+    </Text>
+    <Text style={{ color: HEVY_BLUE, marginLeft: 6 }}>Edit</Text>
+  </Pressable>
+) : (
+  <View style={styles.restInfoRow}>
+    <TimerSmallIcon color={HEVY_BLUE} size={14} />
+    <Text style={styles.restInfoText}>
+      Rest Timer: {formatRestDurationLabel(exercise.restTimerSeconds)}
+    </Text>
+  </View>
+)}
 
               {/* Expandable Notes Panel */}
               {notesExpanded && (
@@ -1439,6 +1520,67 @@ export default function ActiveWorkoutScreen() {
         </Pressable>
       </Modal>
 
+      <Modal
+  visible={restTimerEditor !== null}
+  transparent
+  animationType="slide"
+  onRequestClose={() => setRestTimerEditor(null)}
+>
+  <Pressable
+    style={styles.sheetOverlay}
+    onPress={() => setRestTimerEditor(null)}
+  >
+    <Pressable
+      style={styles.sheetContainer}
+      onPress={(event) => event.stopPropagation()}
+    >
+      <View style={styles.sheetHandle} />
+
+      <Text style={styles.sheetTitle}>Rest Timer</Text>
+      <Text style={styles.restEditorSubtitle}>
+        {restTimerEditor?.exerciseName}
+      </Text>
+
+      <TextInput
+        value={restTimerEditor?.seconds ?? ''}
+        onChangeText={(value) =>
+          setRestTimerEditor((current) =>
+            current ? { ...current, seconds: value } : current
+          )
+        }
+        keyboardType="number-pad"
+        placeholder="Seconds"
+        placeholderTextColor="#687386"
+        style={styles.restTimerInput}
+        selectTextOnFocus
+      />
+
+      <Text style={styles.restEditorHint}>
+        Enter seconds (0–3600). Set 0 to turn off.
+      </Text>
+
+      <Pressable
+        style={styles.noteSaveButton}
+        disabled={savingRestTimer}
+        onPress={handleSaveRestTimer}
+      >
+        {savingRestTimer ? (
+          <ActivityIndicator color="#FFFFFF" size="small" />
+        ) : (
+          <Text style={styles.noteSaveText}>Save Rest Timer</Text>
+        )}
+      </Pressable>
+
+      <Pressable
+        style={styles.sheetCancelButton}
+        onPress={() => setRestTimerEditor(null)}
+      >
+        <Text style={styles.sheetCancelText}>Cancel</Text>
+      </Pressable>
+    </Pressable>
+  </Pressable>
+</Modal>
+
       {/* Clock Bottom Sheet (Timer & Stopwatch) */}
       <Modal
         visible={clockModalVisible}
@@ -1843,6 +1985,26 @@ const styles = StyleSheet.create({
     padding: 10,
     marginBottom: 6,
   },
+
+  restEditorSubtitle: {
+  color: '#9BA5B4',
+  fontSize: 14,
+  marginTop: 8,
+  marginBottom: 16,
+},
+restTimerInput: {
+  backgroundColor: SURFACE_CONTROL,
+  borderRadius: 10,
+  padding: 14,
+  color: '#FFFFFF',
+  fontSize: 18,
+  marginBottom: 8,
+},
+restEditorHint: {
+  color: '#8D98A8',
+  fontSize: 12,
+  marginBottom: 20,
+},
   noteText: {
     color: colors.text,
     fontSize: 13,

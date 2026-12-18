@@ -1,7 +1,11 @@
 import ExerciseImage from '@/components/ExerciseImage';
+
+import MuscleHeatmap from '@/components/analytics/MuscleHeatmap';
+
 import { colors } from '@/theme/colors';
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useRef, useMemo } from 'react';
 import {
+  Keyboard,
   AppState,
   View,
   ScrollView,
@@ -12,7 +16,9 @@ import {
   Alert,
   KeyboardAvoidingView,
   Platform,
+  StatusBar,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, TextInput } from '@/components/app-text';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
@@ -23,8 +29,8 @@ import {
   getRoutineNotes,
   getWorkoutNotes,
   createWorkoutNote,
-  createExerciseNote,   // assumed
-  createRoutineNote,    // assumed
+  createExerciseNote,
+  createRoutineNote,
   updateExerciseNote,
   deleteExerciseNote,
 } from '@/api/exerciseNotes.api';
@@ -71,14 +77,31 @@ type WorkoutNoteGroups = {
 
 type NoteKind = 'exercise' | 'routine' | 'workout';
 
-type NoteSheetTarget = {
+type NoteSheetTarget =
+  | {
+      isDraft: false;
+      workoutExerciseId: string;
+      exerciseId: string;
+      note: ExerciseNote;
+      kind: NoteKind;
+    }
+  | {
+      isDraft: true;
+      draftId: string;
+      workoutExerciseId: string;
+      exerciseId: string;
+      kind: NoteKind;
+    }
+  | null;
+
+type NewNoteDraft = {
+  id: string;
   workoutExerciseId: string;
   exerciseId: string;
-  note: ExerciseNote;
   kind: NoteKind;
-} | null;
-
-type NewNoteDraft = { workoutExerciseId: string; text: string } | null;
+  text: string;
+  focusTick: number;
+};
 
 const NOTE_KIND_OPTIONS: {
   kind: NoteKind;
@@ -112,6 +135,21 @@ function NoteIcon({ color = '#E5EAF2', size = 18 }: { color?: string; size?: num
         strokeLinejoin="round"
       />
       <Polyline points="14 3 14 8 19 8" stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function NotePlusIcon({ color = '#E5EAF2', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <Polyline points="14 3 14 8 19 8" stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
+      <Path d="M12 12v5M9.5 14.5h5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
     </Svg>
   );
 }
@@ -266,6 +304,8 @@ export default function ActiveWorkoutScreen() {
   const id = Array.isArray(rawId) ? rawId[0] : rawId;
   const router = useRouter();
 
+  const insets = useSafeAreaInsets();
+
   const [notesByExercise, setNotesByExercise] = useState<
     Record<string, WorkoutNoteGroups>
   >({});
@@ -277,13 +317,15 @@ export default function ActiveWorkoutScreen() {
   const [restRemaining, setRestRemaining] = useState(0);
   const [restExerciseName, setRestExerciseName] = useState('');
 
-  const [restTimerEditor, setRestTimerEditor] = useState<{
-  workoutExerciseId: string;
-  exerciseName: string;
-  seconds: string;
-} | null>(null);
+  const [showMuscleDistribution, setShowMuscleDistribution] = useState(false);
 
-const [savingRestTimer, setSavingRestTimer] = useState(false);
+  const [restTimerEditor, setRestTimerEditor] = useState<{
+    workoutExerciseId: string;
+    exerciseName: string;
+    seconds: string;
+  } | null>(null);
+
+  const [savingRestTimer, setSavingRestTimer] = useState(false);
 
   const [clockModalVisible, setClockModalVisible] = useState(false);
   const [clockMode, setClockMode] = useState<ClockMode>('TIMER');
@@ -294,10 +336,47 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
   const [clockStopwatchStartedAt, setClockStopwatchStartedAt] = useState<number | null>(null);
   const [clockStopwatchElapsed, setClockStopwatchElapsed] = useState(0);
 
+  // ---- Notes state + refs ----
   const [noteEdits, setNoteEdits] = useState<Record<string, string>>({});
-const [newNote, setNewNote] = useState<NewNoteDraft>(null);
-const [noteSheet, setNoteSheet] = useState<NoteSheetTarget>(null);
-const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, string>>({});
+  const [draftNotes, setDraftNotes] = useState<NewNoteDraft[]>([]);
+  const [noteSheet, setNoteSheet] = useState<NoteSheetTarget>(null);
+  const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, string>>({});
+
+  const noteEditsRef = useRef<Record<string, string>>({});
+  const draftNotesRef = useRef<NewNoteDraft[]>([]);
+  const notesRef = useRef<Record<string, WorkoutNoteGroups>>({});
+  const routineExerciseMapRef = useRef<Record<string, string>>({});
+  const activeSheetDraftIdRef = useRef<string | null>(null);
+  const savingDraftIdsRef = useRef<Set<string>>(new Set());
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  function setNoteEdit(noteId: string, value?: string) {
+    if (value === undefined) delete noteEditsRef.current[noteId];
+    else noteEditsRef.current[noteId] = value;
+    setNoteEdits({ ...noteEditsRef.current });
+  }
+
+  function updateDraftNotes(updater: (current: NewNoteDraft[]) => NewNoteDraft[]) {
+    const next = updater(draftNotesRef.current);
+    draftNotesRef.current = next;
+    setDraftNotes(next);
+  }
+
+  // Runs saves one after another, so they can never race each other
+  function enqueue(task: () => Promise<void>) {
+    saveQueue.current = saveQueue.current.then(task).catch(() => {});
+    return saveQueue.current;
+  }
+
+  function findNote(noteId: string) {
+    for (const [workoutExerciseId, groups] of Object.entries(notesRef.current)) {
+      for (const kind of ['exercise', 'routine', 'workout'] as NoteKind[]) {
+        const note = groups[kind].find((n) => n.id === noteId);
+        if (note) return { workoutExerciseId, kind, note };
+      }
+    }
+    return null;
+  }
 
   const [exerciseMenu, setExerciseMenu] = useState<ExerciseMenuTarget>(null);
 
@@ -328,6 +407,15 @@ const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, stri
     };
   }, []);
 
+  // Tapping anywhere hides the keyboard -> save whatever is being typed
+  useEffect(() => {
+    const sub = Keyboard.addListener('keyboardDidHide', () => {
+      const openingSheetForDraft = activeSheetDraftIdRef.current !== null;
+      flushDrafts({ removeEmpty: !openingSheetForDraft });
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (
       clockMode === 'TIMER' &&
@@ -509,7 +597,8 @@ const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, stri
       setSetValues((current) => buildValues(data, current));
 
       let routineExerciseByExerciseId = new Map<string, string>();
-      
+      routineExerciseMapRef.current = {};
+      setRoutineExerciseMap({});
 
       if (data.workout.sourceRoutineId) {
         try {
@@ -517,7 +606,9 @@ const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, stri
           routineExerciseByExerciseId = new Map(
             routine.exercises.map((item) => [item.exerciseId, item.id]),
           );
-          setRoutineExerciseMap(Object.fromEntries(routineExerciseByExerciseId));
+          const mapObj = Object.fromEntries(routineExerciseByExerciseId);
+          routineExerciseMapRef.current = mapObj;
+          setRoutineExerciseMap(mapObj);
         } catch {
           // Inherited routine notes are optional.
         }
@@ -548,7 +639,8 @@ const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, stri
         }),
       );
 
-      setNotesByExercise(Object.fromEntries(noteEntries));
+      notesRef.current = Object.fromEntries(noteEntries);
+      setNotesByExercise(notesRef.current);
 
       const previousResults = await Promise.all(
         data.exercises.map(async (item) => {
@@ -786,177 +878,324 @@ const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, stri
   }
 
   async function handleSaveRestTimer() {
-  if (!restTimerEditor) return;
+    if (!restTimerEditor) return;
 
-  const seconds = Number(restTimerEditor.seconds);
+    const seconds = Number(restTimerEditor.seconds);
 
-  if (
-    !Number.isInteger(seconds) ||
-    seconds < 0 ||
-    seconds > 3600
+    if (!Number.isInteger(seconds) || seconds < 0 || seconds > 3600) {
+      Alert.alert('Invalid duration', 'Enter a value between 0 and 3600 seconds.');
+      return;
+    }
+
+    try {
+      setSavingRestTimer(true);
+
+      const updated = await updateWorkoutExerciseRestTimer(
+        id,
+        restTimerEditor.workoutExerciseId,
+        seconds,
+      );
+
+      setWorkout((current) =>
+        current
+          ? {
+              ...current,
+              exercises: current.exercises.map((item) =>
+                item.exercise.id === updated.id
+                  ? {
+                      ...item,
+                      exercise: {
+                        ...item.exercise,
+                        restTimerSeconds: updated.restTimerSeconds,
+                      },
+                    }
+                  : item,
+              ),
+            }
+          : current,
+      );
+
+      setRestTimerEditor(null);
+    } catch (error: any) {
+      Alert.alert(
+        'Unable to update rest timer',
+        error?.response?.data?.error || 'Please try again.',
+      );
+    } finally {
+      setSavingRestTimer(false);
+    }
+  }
+
+  // ---------------------------------------------------------------------
+  // Notes
+  // ---------------------------------------------------------------------
+
+  function showNoteError(title: string, error: any) {
+    Alert.alert(title, error?.response?.data?.error ?? 'Please try again.');
+  }
+
+  function replaceNotes(
+    workoutExerciseId: string,
+    kind: NoteKind,
+    fn: (list: ExerciseNote[]) => ExerciseNote[],
   ) {
-    Alert.alert('Invalid duration', 'Enter a value between 0 and 3600 seconds.');
-    return;
-  }
-
-  try {
-    setSavingRestTimer(true);
-
-    const updated = await updateWorkoutExerciseRestTimer(
-      id,
-      restTimerEditor.workoutExerciseId,
-      seconds,
-    );
-
-    setWorkout((current) =>
-      current
-        ? {
-            ...current,
-            exercises: current.exercises.map((item) =>
-              item.exercise.id === updated.id
-                ? {
-                    ...item,
-                    exercise: {
-                      ...item.exercise,
-                      restTimerSeconds: updated.restTimerSeconds,
-                    },
-                  }
-                : item,
-            ),
-          }
-        : current,
-    );
-
-    setRestTimerEditor(null);
-  } catch (error: any) {
-    Alert.alert(
-      'Unable to update rest timer',
-      error?.response?.data?.error || 'Please try again.',
-    );
-  } finally {
-    setSavingRestTimer(false);
-  }
-}
-
-function replaceNotes(
-  workoutExerciseId: string,
-  kind: NoteKind,
-  fn: (list: ExerciseNote[]) => ExerciseNote[],
-) {
-  setNotesByExercise((current) => {
-    const existing = current[workoutExerciseId] ?? {
-      exercise: [],
-      routine: [],
-      workout: [],
-    };
-    return {
+    const current = notesRef.current;
+    const existing = current[workoutExerciseId] ?? { exercise: [], routine: [], workout: [] };
+    const next = {
       ...current,
       [workoutExerciseId]: { ...existing, [kind]: fn(existing[kind]) },
     };
-  });
-}
-
-function showNoteError(title: string, error: any) {
-  Alert.alert(title, error?.response?.data?.error ?? 'Please try again.');
-}
-
-// New "Note" row: save on blur / submit, discard if empty
-async function commitNewNote() {
-  if (!newNote) return;
-  const { workoutExerciseId, text } = newNote;
-  const content = text.trim();
-  setNewNote(null);
-  if (!content) return;
-
-  try {
-    const created = await createWorkoutNote(workoutExerciseId, content);
-    replaceNotes(workoutExerciseId, 'workout', (list) => [...list, created]);
-  } catch (error: any) {
-    showNoteError('Could not save note', error);
-  }
-}
-
-async function removeNote(workoutExerciseId: string, kind: NoteKind, noteId: string) {
-  try {
-    await deleteExerciseNote(noteId);
-    replaceNotes(workoutExerciseId, kind, (list) =>
-      list.filter((n) => n.id !== noteId),
-    );
-  } catch (error: any) {
-    showNoteError('Could not delete note', error);
-  }
-}
-
-// Existing note: save on blur, delete if cleared
-async function commitNoteEdit(
-  workoutExerciseId: string,
-  kind: NoteKind,
-  note: ExerciseNote,
-) {
-  const text = noteEdits[note.id];
-  setNoteEdits((current) => {
-    const { [note.id]: _removed, ...rest } = current;
-    return rest;
-  });
-
-  if (text === undefined) return;
-  const content = text.trim();
-  if (content === note.content) return;
-
-  if (!content) {
-    await removeNote(workoutExerciseId, kind, note.id);
-    return;
+    notesRef.current = next;
+    setNotesByExercise(next);
   }
 
-  try {
-    const updated = await updateExerciseNote(note.id, content);
-    replaceNotes(workoutExerciseId, kind, (list) =>
-      list.map((n) => (n.id === updated.id ? updated : n)),
-    );
-  } catch (error: any) {
-    showNoteError('Could not update note', error);
+  async function removeNote(workoutExerciseId: string, kind: NoteKind, noteId: string) {
+    try {
+      await deleteExerciseNote(noteId);
+      replaceNotes(workoutExerciseId, kind, (list) => list.filter((n) => n.id !== noteId));
+    } catch (error: any) {
+      showNoteError('Could not delete note', error);
+    }
   }
-}
 
-// "Notes type" sheet: moving a note = create in the new type + delete the old one
-async function changeNoteKind(newKind: NoteKind) {
-  if (!noteSheet) return;
-  const { workoutExerciseId, exerciseId, note, kind } = noteSheet;
-  if (newKind === kind) {
+  // Saves the open "new note" draft. Takes and clears it synchronously, so it is safe to call twice.
+  // If forExerciseId is given, it only saves when the open draft belongs to that exercise
+  // (protects against a stale blur from an editor that was already replaced).
+  async function createNoteByKind(
+    kind: NoteKind,
+    workoutExerciseId: string,
+    exerciseId: string,
+    content: string,
+  ): Promise<ExerciseNote> {
+    if (kind === 'exercise') {
+      return createExerciseNote(exerciseId, content);
+    }
+    if (kind === 'routine') {
+      const routineExerciseId = routineExerciseMapRef.current[exerciseId];
+      if (!routineExerciseId) {
+        throw new Error('Routine exercise mapping not found.');
+      }
+      return createRoutineNote(routineExerciseId, content);
+    }
+    return createWorkoutNote(workoutExerciseId, content);
+  }
+
+  // Commits a single draft. Empty drafts are only removed when removeEmpty is true
+  // (keyboard dismissed / workout finished), never on blur.
+  function commitDraft(draftId: string, { removeEmpty }: { removeEmpty: boolean }) {
+    if (savingDraftIdsRef.current.has(draftId)) return Promise.resolve();
+    if (activeSheetDraftIdRef.current === draftId) return Promise.resolve();
+
+    const draft = draftNotesRef.current.find((d) => d.id === draftId);
+    if (!draft) return Promise.resolve();
+
+    const content = draft.text.trim();
+    if (!content) {
+      if (removeEmpty) {
+        updateDraftNotes((list) => list.filter((d) => d.id !== draftId));
+      }
+      return Promise.resolve();
+    }
+
+    savingDraftIdsRef.current.add(draftId);
+
+    return enqueue(async () => {
+      try {
+        const latestDraft = draftNotesRef.current.find((d) => d.id === draftId) ?? draft;
+        const finalContent = latestDraft.text.trim();
+        if (!finalContent) {
+          updateDraftNotes((list) => list.filter((d) => d.id !== draftId));
+          return;
+        }
+
+        const created = await createNoteByKind(
+          latestDraft.kind,
+          latestDraft.workoutExerciseId,
+          latestDraft.exerciseId,
+          finalContent,
+        );
+        replaceNotes(latestDraft.workoutExerciseId, latestDraft.kind, (list) => [
+          ...list,
+          created,
+        ]);
+        updateDraftNotes((list) => list.filter((d) => d.id !== draftId));
+      } catch (error: any) {
+        showNoteError('Could not save note', error);
+      } finally {
+        savingDraftIdsRef.current.delete(draftId);
+      }
+    });
+  }
+
+  // Saves an edited existing note (deletes it if cleared)
+  function commitNoteEdit(noteId: string) {
+    const text = noteEditsRef.current[noteId];
+    if (text === undefined) return Promise.resolve();
+    setNoteEdit(noteId, undefined);
+
+    const found = findNote(noteId);
+    if (!found) return Promise.resolve();
+    const { workoutExerciseId, kind, note } = found;
+
+    const content = text.trim();
+    if (content === note.content) return Promise.resolve();
+
+    if (content) {
+      replaceNotes(workoutExerciseId, kind, (list) =>
+        list.map((n) => (n.id === noteId ? { ...n, content } : n)),
+      );
+    }
+
+    return enqueue(async () => {
+      if (!content) {
+        await removeNote(workoutExerciseId, kind, noteId);
+        return;
+      }
+      try {
+        const updated = await updateExerciseNote(noteId, content);
+        replaceNotes(workoutExerciseId, kind, (list) =>
+          list.map((n) => (n.id === updated.id ? updated : n)),
+        );
+      } catch (error: any) {
+        replaceNotes(workoutExerciseId, kind, (list) =>
+          list.map((n) => (n.id === noteId ? note : n)),
+        );
+        showNoteError('Could not update note', error);
+      }
+    });
+  }
+
+  // Saves everything that is currently being typed
+  function flushDrafts({ removeEmpty = true }: { removeEmpty?: boolean } = {}) {
+    draftNotesRef.current.forEach((draft) => {
+      commitDraft(draft.id, { removeEmpty });
+    });
+    Object.keys(noteEditsRef.current).forEach((noteId) => {
+      commitNoteEdit(noteId);
+    });
+    return saveQueue.current;
+  }
+
+  // Appends a new note editor without closing existing open drafts; autoFocus moves cursor to it
+  function openNewNote(workoutExerciseId: string, exerciseId: string) {
+    const draftId = `draft-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    updateDraftNotes((list) => [
+      ...list,
+      {
+        id: draftId,
+        workoutExerciseId,
+        exerciseId,
+        kind: 'workout',
+        text: '',
+        focusTick: 0,
+      },
+    ]);
+  }
+
+  function openDraftNoteSheet(draft: NewNoteDraft) {
+    activeSheetDraftIdRef.current = draft.id;
+    Keyboard.dismiss();
+    setNoteSheet({
+      isDraft: true,
+      draftId: draft.id,
+      workoutExerciseId: draft.workoutExerciseId,
+      exerciseId: draft.exerciseId,
+      kind: draft.kind,
+    });
+  }
+
+  async function openNoteSheet(noteId: string, exerciseId: string) {
+    Keyboard.dismiss();
+    await flushDrafts({ removeEmpty: true });
+    const found = findNote(noteId);
+    if (!found) return;
+    setNoteSheet({
+      isDraft: false,
+      workoutExerciseId: found.workoutExerciseId,
+      exerciseId,
+      note: found.note,
+      kind: found.kind,
+    });
+  }
+
+  function closeNoteSheet() {
+    const target = noteSheet;
+    activeSheetDraftIdRef.current = null;
     setNoteSheet(null);
-    return;
+
+    // Return cursor to the draft if the user closed the sheet without deleting it
+    if (target?.isDraft) {
+      updateDraftNotes((list) =>
+        list.map((d) =>
+          d.id === target.draftId ? { ...d, focusTick: d.focusTick + 1 } : d,
+        ),
+      );
+    }
   }
 
-  const routineExerciseId = routineExerciseMap[exerciseId];
-  if (newKind === 'routine' && !routineExerciseId) return;
+  function changeNoteKind(newKind: NoteKind) {
+    if (!noteSheet) return;
 
-  setNoteSheet(null);
+    const routineExerciseId = routineExerciseMapRef.current[noteSheet.exerciseId];
+    if (newKind === 'routine' && !routineExerciseId) return;
 
-  try {
-    const created =
-      newKind === 'workout'
-        ? await createWorkoutNote(workoutExerciseId, note.content)
-        : newKind === 'exercise'
-          ? await createExerciseNote(exerciseId, note.content)
-          : await createRoutineNote(routineExerciseId, note.content);
+    // Draft note: change type locally and return cursor immediately
+    if (noteSheet.isDraft) {
+      const targetDraftId = noteSheet.draftId;
+      activeSheetDraftIdRef.current = null;
+      setNoteSheet(null);
 
-    await deleteExerciseNote(note.id);
+      updateDraftNotes((list) =>
+        list.map((d) =>
+          d.id === targetDraftId
+            ? { ...d, kind: newKind, focusTick: d.focusTick + 1 }
+            : d,
+        ),
+      );
+      return;
+    }
 
-    replaceNotes(workoutExerciseId, kind, (list) =>
-      list.filter((n) => n.id !== note.id),
-    );
-    replaceNotes(workoutExerciseId, newKind, (list) => [...list, created]);
-  } catch (error: any) {
-    showNoteError('Could not change note type', error);
+    const { workoutExerciseId, exerciseId, note, kind } = noteSheet;
+    if (newKind === kind) {
+      setNoteSheet(null);
+      return;
+    }
+
+    setNoteSheet(null);
+
+    enqueue(async () => {
+      const content = findNote(note.id)?.note.content ?? note.content;
+      let created: ExerciseNote | null = null;
+      try {
+        created = await createNoteByKind(newKind, workoutExerciseId, exerciseId, content);
+        await deleteExerciseNote(note.id);
+
+        replaceNotes(workoutExerciseId, kind, (list) => list.filter((n) => n.id !== note.id));
+        replaceNotes(workoutExerciseId, newKind, (list) => [...list, created!]);
+      } catch (error: any) {
+        if (created) await deleteExerciseNote(created.id).catch(() => {});
+        showNoteError('Could not change note type', error);
+      }
+    });
   }
-}
 
-function deleteNoteFromSheet() {
-  if (!noteSheet) return;
-  const { workoutExerciseId, note, kind } = noteSheet;
-  setNoteSheet(null);
-  removeNote(workoutExerciseId, kind, note.id);
-}
+  function deleteNoteFromSheet() {
+    if (!noteSheet) return;
+
+    if (noteSheet.isDraft) {
+      const targetDraftId = noteSheet.draftId;
+      activeSheetDraftIdRef.current = null;
+      setNoteSheet(null);
+      updateDraftNotes((list) => list.filter((d) => d.id !== targetDraftId));
+      return;
+    }
+
+    const { workoutExerciseId, note, kind } = noteSheet;
+    setNoteSheet(null);
+    enqueue(() => removeNote(workoutExerciseId, kind, note.id));
+  }
+
+  // ---------------------------------------------------------------------
 
   function handleFinishWorkout() {
     if (!workout || workout.workout.status !== 'IN_PROGRESS') return;
@@ -978,6 +1217,7 @@ function deleteNoteFromSheet() {
         onPress: async () => {
           try {
             setBusy(true);
+            await flushDrafts(); // save any note that is still being typed
             await finishWorkout(id);
             Alert.alert('Workout completed!', 'Great work. Keep it consistent.', [
               { text: 'Done', onPress: () => router.replace('/(tabs)') },
@@ -995,7 +1235,52 @@ function deleteNoteFromSheet() {
     ]);
   }
 
-  const exerciseById = new Map(exercises.map((exercise) => [exercise.id, exercise]));
+   const exerciseById = useMemo(
+    () => new Map(exercises.map((exercise) => [exercise.id, exercise])),
+    [exercises],
+  );
+
+  const workoutMuscles = useMemo(() => {
+    if (!workout) return [];
+
+    const muscleMap = new Map<
+      string,
+      { primarySets: number; secondarySets: number }
+    >();
+
+    workout.exercises.forEach((item) => {
+      const completedCount = item.sets.filter((set) => set.completed).length;
+      if (completedCount === 0) return;
+
+      const exercise = exerciseById.get(item.exercise.exerciseId);
+      if (!exercise) return;
+
+      exercise.primaryMuscles?.forEach((muscle) => {
+        const current = muscleMap.get(muscle) ?? {
+          primarySets: 0,
+          secondarySets: 0,
+        };
+        current.primarySets += completedCount;
+        muscleMap.set(muscle, current);
+      });
+
+      exercise.secondaryMuscles?.forEach((muscle) => {
+        const current = muscleMap.get(muscle) ?? {
+          primarySets: 0,
+          secondarySets: 0,
+        };
+        current.secondarySets += completedCount;
+        muscleMap.set(muscle, current);
+      });
+    });
+
+    return Array.from(muscleMap.entries()).map(([muscle, values]) => ({
+      muscle,
+      primarySets: values.primarySets,
+      secondarySets: values.secondarySets,
+      effectiveSets: values.primarySets + 0.5 * values.secondarySets,
+    }));
+  }, [workout, exerciseById]);
 
   if (loading || !workout) {
     return (
@@ -1019,9 +1304,11 @@ function deleteNoteFromSheet() {
 
   return (
     <KeyboardAvoidingView
-      style={styles.screen}
+      style={[styles.screen, { paddingTop: insets.top }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
+
+      <StatusBar barStyle="light-content" />
       {/* Hevy Sticky Top Bar */}
       <View style={styles.topBar}>
         <Pressable
@@ -1086,15 +1373,29 @@ function deleteNoteFromSheet() {
           <Text style={styles.statLabel}>Sets</Text>
           <Text style={styles.statValue}>{completedSets.length}</Text>
         </View>
+        <Pressable
+          style={styles.muscleHeatmapButton}
+          onPress={() => setShowMuscleDistribution(true)}
+          hitSlop={8}
+        >
+          <View pointerEvents="none">
+            <MuscleHeatmap
+              muscles={workoutMuscles}
+              gender="male"
+              compact
+            />
+          </View>
+        </Pressable>
       </View>
 
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={[
           styles.content,
-          restEndTime !== null && styles.contentWithRestBar,
+          { paddingBottom: (restEndTime !== null ? 120 : 48) + insets.bottom },
         ]}
         keyboardShouldPersistTaps="handled"
+        onScrollBeginDrag={Keyboard.dismiss}
       >
         {workout.exercises.length === 0 && (
           <View style={styles.emptyCard}>
@@ -1106,146 +1407,148 @@ function deleteNoteFromSheet() {
         )}
 
         {workout.exercises.map((item) => {
-  const exercise = item.exercise;
-  const previousSets = previous[exercise.exerciseId] || [];
+          const exercise = item.exercise;
+          const previousSets = previous[exercise.exerciseId] || [];
 
-  const noteGroups = notesByExercise[exercise.id] ?? {
-    exercise: [],
-    routine: [],
-    workout: [],
-  };
+          const noteGroups = notesByExercise[exercise.id] ?? {
+            exercise: [],
+            routine: [],
+            workout: [],
+          };
 
-  const allNotes = [
-    ...noteGroups.exercise.map((note) => ({ note, kind: 'exercise' as const })),
-    ...noteGroups.routine.map((note) => ({ note, kind: 'routine' as const })),
-    ...noteGroups.workout.map((note) => ({ note, kind: 'workout' as const })),
-  ];
+          const allNotes = [
+            ...noteGroups.exercise.map((note) => ({ note, kind: 'exercise' as const })),
+            ...noteGroups.routine.map((note) => ({ note, kind: 'routine' as const })),
+            ...noteGroups.workout.map((note) => ({ note, kind: 'workout' as const })),
+          ];
 
-  return (
-    <View key={exercise.id} style={styles.exerciseBlock}>
-      {/* Exercise Header */}
-      <View style={styles.exerciseHeader}>
-        <View style={styles.exerciseThumbWrap}>
-          <ExerciseImage
-            repdbId={exerciseById.get(exercise.exerciseId)?.repdbId}
-            size={42}
-          />
-        </View>
+          return (
+            <View key={exercise.id} style={styles.exerciseBlock}>
+              {/* Exercise Header */}
+              <View style={styles.exerciseHeader}>
+                <View style={styles.exerciseThumbWrap}>
+                  <ExerciseImage
+                    repdbId={exerciseById.get(exercise.exerciseId)?.repdbId}
+                    size={42}
+                  />
+                </View>
 
-        <Pressable
-          style={styles.exerciseTitleWrap}
-          onPress={() =>
-            router.push({
-              pathname: '/exercise/[id]',
-              params: { id: exercise.exerciseId },
-            })
-          }
-          hitSlop={6}
-        >
-          <Text style={styles.exerciseName} numberOfLines={2}>
-            {exercise.exerciseName}
-          </Text>
-        </Pressable>
+                <Pressable
+                  style={styles.exerciseTitleWrap}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/exercise/[id]',
+                      params: { id: exercise.exerciseId },
+                    })
+                  }
+                  hitSlop={6}
+                >
+                  <Text style={styles.exerciseName} numberOfLines={2}>
+                    {exercise.exerciseName}
+                  </Text>
+                </Pressable>
 
-        <Pressable
-          style={styles.moreButton}
-          onPress={() =>
-            setExerciseMenu({
-              workoutExerciseId: exercise.id,
-              exerciseId: exercise.exerciseId,
-              exerciseName: exercise.exerciseName,
-            })
-          }
-          hitSlop={10}
-        >
-          <Text style={styles.moreDots}>⋮</Text>
-        </Pressable>
-      </View>
+                <Pressable
+                  style={styles.moreButton}
+                  onPress={() =>
+                    setExerciseMenu({
+                      workoutExerciseId: exercise.id,
+                      exerciseId: exercise.exerciseId,
+                      exerciseName: exercise.exerciseName,
+                    })
+                  }
+                  hitSlop={10}
+                >
+                  <Text style={styles.moreDots}>⋮</Text>
+                </Pressable>
+              </View>
 
-      {/* Rest + Note pills */}
-      <View style={styles.pillRow}>
-        <Pressable
-          style={styles.pill}
-          disabled={isCompleted}
-          onPress={() =>
-            setRestTimerEditor({
-              workoutExerciseId: exercise.id,
-              exerciseName: exercise.exerciseName,
-              seconds: String(exercise.restTimerSeconds),
-            })
-          }
-        >
-          <TimerSmallIcon color="#D5DCE6" size={15} />
-          <Text style={styles.pillText}>
-            Rest: {formatRestDurationLabel(exercise.restTimerSeconds)}
-          </Text>
-        </Pressable>
+              {/* Rest + Note pills */}
+              <View style={styles.pillRow}>
+                <Pressable
+                  style={styles.pill}
+                  disabled={isCompleted}
+                  onPress={() =>
+                    setRestTimerEditor({
+                      workoutExerciseId: exercise.id,
+                      exerciseName: exercise.exerciseName,
+                      seconds: String(exercise.restTimerSeconds),
+                    })
+                  }
+                >
+                  <TimerSmallIcon color="#D5DCE6" size={15} />
+                  <Text style={styles.pillText}>
+                    Rest: {formatRestDurationLabel(exercise.restTimerSeconds)}
+                  </Text>
+                </Pressable>
 
-        {!isCompleted && (
-          <Pressable
-            style={styles.pill}
-            onPress={() =>
-              setNewNote({ workoutExerciseId: exercise.id, text: '' })
-            }
-          >
-            <NoteIcon color="#D5DCE6" size={15} />
-            <Text style={styles.pillText}>Note</Text>
-          </Pressable>
-        )}
-      </View>
+                {!isCompleted && (
+                  <Pressable
+                    style={styles.pill}
+                    onPress={() => openNewNote(exercise.id, exercise.exerciseId)}
+                  >
+                    <NotePlusIcon color="#D5DCE6" size={15} />
+                    <Text style={styles.pillText}>Note</Text>
+                  </Pressable>
+                )}
+              </View>
 
-      {/* Inline notes */}
-      {allNotes.map(({ note, kind }) => (
-        <View key={note.id} style={styles.noteLine}>
-          <Pressable
-            hitSlop={8}
-            disabled={isCompleted}
-            onPress={() =>
-              setNoteSheet({
-                workoutExerciseId: exercise.id,
-                exerciseId: exercise.exerciseId,
-                note,
-                kind,
-              })
-            }
-          >
-            <NoteKindIcon kind={kind} />
-          </Pressable>
+              {/* Inline notes */}
+              {allNotes.map(({ note, kind }) => (
+                <View key={note.id} style={styles.noteLine}>
+                  <Pressable
+                    hitSlop={8}
+                    disabled={isCompleted}
+                    onPress={() => openNoteSheet(note.id, exercise.exerciseId)}
+                  >
+                    <NoteKindIcon kind={kind} />
+                  </Pressable>
 
-          <TextInput
-            style={styles.noteLineInput}
-            value={noteEdits[note.id] ?? note.content}
-            editable={!isCompleted}
-            multiline
-            maxLength={1000}
-            onChangeText={(value) =>
-              setNoteEdits((current) => ({ ...current, [note.id]: value }))
-            }
-            onBlur={() => commitNoteEdit(exercise.id, kind, note)}
-          />
-        </View>
-      ))}
+                  <TextInput
+                    style={styles.noteLineInput}
+                    value={noteEdits[note.id] ?? note.content}
+                    editable={!isCompleted}
+                    multiline
+                    maxLength={1000}
+                    onChangeText={(value) => setNoteEdit(note.id, value)}
+                    onBlur={() => commitNoteEdit(note.id)}
+                  />
+                </View>
+              ))}
 
-      {newNote?.workoutExerciseId === exercise.id && (
-        <View style={styles.noteLine}>
-          <NoteIcon />
-          <TextInput
-            style={styles.noteLineInput}
-            value={newNote.text}
-            autoFocus
-            multiline
-            maxLength={1000}
-            placeholder="Add a note..."
-            placeholderTextColor="#5C6675"
-            onChangeText={(value) =>
-              setNewNote((current) => (current ? { ...current, text: value } : current))
-            }
-            onBlur={commitNewNote}
-          />
-        </View>
-      )}
+              {/* Open new note drafts */}
+              {draftNotes
+                .filter((draft) => draft.workoutExerciseId === exercise.id)
+                .map((draft) => (
+                  <View key={draft.id} style={styles.noteLine}>
+                    <Pressable
+                      hitSlop={8}
+                      disabled={isCompleted}
+                      onPress={() => openDraftNoteSheet(draft)}
+                    >
+                      <NoteKindIcon kind={draft.kind} />
+                    </Pressable>
 
-      {/* Set Table Header */}
+                    <TextInput
+                      key={`${draft.id}-${draft.focusTick}`}
+                      style={styles.noteLineInput}
+                      value={draft.text}
+                      autoFocus
+                      multiline
+                      maxLength={1000}
+                      placeholder="Add a note..."
+                      placeholderTextColor="#5C6675"
+                      onChangeText={(value) =>
+                        updateDraftNotes((list) =>
+                          list.map((d) =>
+                            d.id === draft.id ? { ...d, text: value } : d,
+                          ),
+                        )
+                      }
+                      onBlur={() => commitDraft(draft.id, { removeEmpty: false })}
+                    />
+                  </View>
+                ))}
 
               {/* Set Table Header */}
               <View style={styles.setHeader}>
@@ -1395,7 +1698,8 @@ function deleteNoteFromSheet() {
 
       {/* Hevy Docked Floating Rest Timer Bar */}
       {restEndTime !== null && (
-        <View style={styles.restDock}>
+        
+        <View style={[styles.restDock, { bottom: Math.max(14, insets.bottom + 8) }]}>
           <View style={styles.restProgressTrack}>
             <View
               style={[
@@ -1448,7 +1752,7 @@ function deleteNoteFromSheet() {
           onPress={() => setExerciseMenu(null)}
         >
           <Pressable
-            style={styles.sheetContainer}
+            style={[styles.sheetContainer, { paddingBottom: Math.max(28, insets.bottom + 16) }]}
             onPress={(event) => event.stopPropagation()}
           >
             <View style={styles.sheetHandle} />
@@ -1572,123 +1876,124 @@ function deleteNoteFromSheet() {
         </Pressable>
       </Modal>
 
+      {/* Rest Timer Editor Sheet */}
       <Modal
-  visible={restTimerEditor !== null}
-  transparent
-  animationType="slide"
-  onRequestClose={() => setRestTimerEditor(null)}
->
-  <Pressable
-    style={styles.sheetOverlay}
-    onPress={() => setRestTimerEditor(null)}
-  >
-    <Pressable
-      style={styles.sheetContainer}
-      onPress={(event) => event.stopPropagation()}
-    >
-      <View style={styles.sheetHandle} />
-
-      <Text style={styles.sheetTitle}>Rest Timer</Text>
-      <Text style={styles.restEditorSubtitle}>
-        {restTimerEditor?.exerciseName}
-      </Text>
-
-      <TextInput
-        value={restTimerEditor?.seconds ?? ''}
-        onChangeText={(value) =>
-          setRestTimerEditor((current) =>
-            current ? { ...current, seconds: value } : current
-          )
-        }
-        keyboardType="number-pad"
-        placeholder="Seconds"
-        placeholderTextColor="#687386"
-        style={styles.restTimerInput}
-        selectTextOnFocus
-      />
-
-      <Text style={styles.restEditorHint}>
-        Enter seconds (0–3600). Set 0 to turn off.
-      </Text>
-
-      <Pressable
-        style={styles.noteSaveButton}
-        disabled={savingRestTimer}
-        onPress={handleSaveRestTimer}
+        visible={restTimerEditor !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setRestTimerEditor(null)}
       >
-        {savingRestTimer ? (
-          <ActivityIndicator color="#FFFFFF" size="small" />
-        ) : (
-          <Text style={styles.noteSaveText}>Save Rest Timer</Text>
-        )}
-      </Pressable>
+        <Pressable
+          style={styles.sheetOverlay}
+          onPress={() => setRestTimerEditor(null)}
+        >
+          <Pressable
+            style={styles.sheetContainer}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.sheetHandle} />
 
-      <Pressable
-        style={styles.sheetCancelButton}
-        onPress={() => setRestTimerEditor(null)}
-      >
-        <Text style={styles.sheetCancelText}>Cancel</Text>
-      </Pressable>
-    </Pressable>
-  </Pressable>
-</Modal>
+            <Text style={styles.sheetTitle}>Rest Timer</Text>
+            <Text style={styles.restEditorSubtitle}>
+              {restTimerEditor?.exerciseName}
+            </Text>
 
+            <TextInput
+              value={restTimerEditor?.seconds ?? ''}
+              onChangeText={(value) =>
+                setRestTimerEditor((current) =>
+                  current ? { ...current, seconds: value } : current,
+                )
+              }
+              keyboardType="number-pad"
+              placeholder="Seconds"
+              placeholderTextColor="#687386"
+              style={styles.restTimerInput}
+              selectTextOnFocus
+            />
 
-{/* Notes type sheet */}
-<Modal
-  visible={noteSheet !== null}
-  transparent
-  animationType="slide"
-  onRequestClose={() => setNoteSheet(null)}
->
-  <Pressable style={styles.sheetOverlay} onPress={() => setNoteSheet(null)}>
-    <Pressable
-      style={styles.sheetContainer}
-      onPress={(event) => event.stopPropagation()}
-    >
-      <View style={styles.sheetHandle} />
-      <Text style={styles.notesTypeTitle}>Notes type</Text>
+            <Text style={styles.restEditorHint}>
+              Enter seconds (0–3600). Set 0 to turn off.
+            </Text>
 
-      <View style={styles.notesTypeCard}>
-        {NOTE_KIND_OPTIONS.map((option, index) => {
-          const disabled =
-            option.kind === 'routine' &&
-            !(noteSheet && routineExerciseMap[noteSheet.exerciseId]);
-          const selected = noteSheet?.kind === option.kind;
-
-          return (
             <Pressable
-              key={option.kind}
-              style={[
-                styles.notesTypeRow,
-                index > 0 && styles.notesTypeRowDivider,
-                disabled && { opacity: 0.35 },
-              ]}
-              disabled={disabled}
-              onPress={() => changeNoteKind(option.kind)}
+              style={styles.noteSaveButton}
+              disabled={savingRestTimer}
+              onPress={handleSaveRestTimer}
             >
-              <View style={styles.notesTypeIcon}>
-                <NoteKindIcon kind={option.kind} size={22} />
-              </View>
-
-              <View style={{ flex: 1 }}>
-                <Text style={styles.notesTypeRowTitle}>{option.title}</Text>
-                <Text style={styles.notesTypeRowDesc}>{option.description}</Text>
-              </View>
-
-              {selected && <Text style={styles.optionCheck}>✓</Text>}
+              {savingRestTimer ? (
+                <ActivityIndicator color="#FFFFFF" size="small" />
+              ) : (
+                <Text style={styles.noteSaveText}>Save Rest Timer</Text>
+              )}
             </Pressable>
-          );
-        })}
-      </View>
 
-      <Pressable style={styles.deleteNoteRow} onPress={deleteNoteFromSheet}>
-        <TrashIcon />
-        <Text style={styles.deleteNoteText}>Delete Note</Text>
-      </Pressable>
-    </Pressable>
-  </Pressable>
-</Modal>
+            <Pressable
+              style={styles.sheetCancelButton}
+              onPress={() => setRestTimerEditor(null)}
+            >
+              <Text style={styles.sheetCancelText}>Cancel</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Notes type sheet */}
+      {/* Notes type sheet */}
+      <Modal
+        visible={noteSheet !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={closeNoteSheet}
+      >
+        <Pressable style={styles.sheetOverlay} onPress={closeNoteSheet}>
+          <Pressable
+            style={[styles.sheetContainer, { paddingBottom: Math.max(28, insets.bottom + 16) }]}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.sheetHandle} />
+            <Text style={styles.notesTypeTitle}>Notes type</Text>
+
+            <View style={styles.notesTypeCard}>
+              {NOTE_KIND_OPTIONS.map((option, index) => {
+                const disabled =
+                  option.kind === 'routine' &&
+                  !(noteSheet && routineExerciseMap[noteSheet.exerciseId]);
+                const selected = noteSheet?.kind === option.kind;
+
+                return (
+                  <Pressable
+                    key={option.kind}
+                    style={[
+                      styles.notesTypeRow,
+                      index > 0 && styles.notesTypeRowDivider,
+                      disabled && { opacity: 0.35 },
+                    ]}
+                    disabled={disabled}
+                    onPress={() => changeNoteKind(option.kind)}
+                  >
+                    <View style={styles.notesTypeIcon}>
+                      <NoteKindIcon kind={option.kind} size={22} />
+                    </View>
+
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.notesTypeRowTitle}>{option.title}</Text>
+                      <Text style={styles.notesTypeRowDesc}>{option.description}</Text>
+                    </View>
+
+                    {selected && <Text style={styles.optionCheck}>✓</Text>}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Pressable style={styles.deleteNoteRow} onPress={deleteNoteFromSheet}>
+              <TrashIcon />
+              <Text style={styles.deleteNoteText}>Delete Note</Text>
+            </Pressable>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* Clock Bottom Sheet (Timer & Stopwatch) */}
       <Modal
@@ -1831,6 +2136,44 @@ function deleteNoteFromSheet() {
           </View>
         </View>
       </Modal>
+      <Modal
+  visible={showMuscleDistribution}
+  transparent
+  animationType="slide"
+  onRequestClose={() => setShowMuscleDistribution(false)}
+>
+  <Pressable
+    style={styles.sheetOverlay}
+    onPress={() => setShowMuscleDistribution(false)}
+  >
+    <Pressable
+      style={styles.muscleSheet}
+      onPress={(event) => event.stopPropagation()}
+    >
+      <View style={styles.sheetHandle} />
+
+      <View style={styles.muscleSheetHeader}>
+        <Text style={styles.muscleSheetTitle}>
+          Muscle Distribution
+        </Text>
+
+        <Pressable onPress={() => setShowMuscleDistribution(false)}>
+          <Text style={styles.muscleSheetClose}>✕</Text>
+        </Pressable>
+      </View>
+
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.muscleSheetContent}
+      >
+        <MuscleHeatmap
+          muscles={workoutMuscles}
+          gender="male"
+        />
+      </ScrollView>
+    </Pressable>
+  </Pressable>
+</Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -1849,8 +2192,9 @@ const styles = StyleSheet.create({
 
   // Sticky Top Bar
   topBar: {
-    height: 56,
+    minHeight: 56,
     paddingHorizontal: 16,
+    paddingVertical: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1859,9 +2203,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   topLeft: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
+    marginRight: 12,
   },
   backChevron: {
     color: colors.text,
@@ -1881,8 +2227,8 @@ const styles = StyleSheet.create({
   },
   clockIconButton: {
     width: 36,
-    height: 34,
-    borderRadius: 8,
+    height: 36,
+    borderRadius: 9,
     backgroundColor: SURFACE_CONTROL,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1903,9 +2249,11 @@ const styles = StyleSheet.create({
   },
   finishButton: {
     backgroundColor: HEVY_BLUE,
+    height: 36,
     paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   finishText: {
     color: '#FFFFFF',
@@ -1925,14 +2273,7 @@ const styles = StyleSheet.create({
   },
 
   // Sticky 3-Column Metrics Strip
-  statsBar: {
-    flexDirection: 'row',
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-    borderBottomWidth: 1,
-    borderBottomColor: BORDER_SUBTLE,
-    backgroundColor: colors.background,
-  },
+
   statItem: {
     flex: 1,
   },
@@ -2002,101 +2343,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-  // Pills
-pillRow: {
-  flexDirection: 'row',
-  gap: 8,
-  paddingHorizontal: 16,
-  marginBottom: 10,
-},
-pill: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 6,
-  backgroundColor: SURFACE_CONTROL,
-  borderRadius: 10,
-  paddingHorizontal: 12,
-  paddingVertical: 8,
-},
-pillText: {
-  color: '#E5EAF2',
-  fontSize: 13,
-  fontWeight: '600',
-},
-
-// Inline note rows
-noteLine: {
-  flexDirection: 'row',
-  alignItems: 'flex-start',
-  gap: 12,
-  paddingHorizontal: 16,
-  paddingVertical: 8,
-},
-noteLineInput: {
-  flex: 1,
-  color: colors.text,
-  fontSize: 15,
-  lineHeight: 20,
-  padding: 0,
-  margin: 0,
-  textAlignVertical: 'top',
-},
-
-// Notes type sheet
-notesTypeTitle: {
-  color: colors.text,
-  fontSize: 16,
-  fontWeight: '600',
-  textAlign: 'center',
-  marginBottom: 14,
-},
-notesTypeCard: {
-  backgroundColor: SURFACE_CONTROL,
-  borderRadius: 14,
-  overflow: 'hidden',
-},
-notesTypeRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  paddingVertical: 14,
-  paddingHorizontal: 14,
-  gap: 12,
-},
-notesTypeRowDivider: {
-  borderTopWidth: 1,
-  borderTopColor: BORDER_SUBTLE,
-},
-notesTypeIcon: {
-  width: 28,
-  alignItems: 'center',
-},
-notesTypeRowTitle: {
-  color: colors.text,
-  fontSize: 15,
-  fontWeight: '600',
-  marginBottom: 2,
-},
-notesTypeRowDesc: {
-  color: colors.textSecondary,
-  fontSize: 12,
-  lineHeight: 16,
-},
-deleteNoteRow: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 12,
-  marginTop: 12,
-  backgroundColor: SURFACE_CONTROL,
-  borderRadius: 14,
-  paddingVertical: 16,
-  paddingHorizontal: 18,
-},
-deleteNoteText: {
-  color: FAILURE_RED,
-  fontSize: 15,
-  fontWeight: '500',
-},
   exerciseTitleWrap: {
     flex: 1,
     marginLeft: 12,
@@ -2117,144 +2363,123 @@ deleteNoteText: {
     fontWeight: '700',
   },
 
-  // Inline Notes Bar
-  inlineNotesBar: {
+  // Pills
+  pillRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: 8,
     paddingHorizontal: 16,
-    paddingVertical: 4,
+    marginBottom: 10,
   },
-  inlineNotesText: {
-    flex: 1,
-    color: colors.textSecondary,
-    fontSize: 13,
-  },
-  notesCountPill: {
-    backgroundColor: SURFACE_CONTROL,
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 10,
-    marginLeft: 8,
-  },
-  notesCountText: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-
-  // Rest Timer Inline Row
-  restInfoRow: {
+  pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingHorizontal: 16,
-    paddingTop: 4,
-    paddingBottom: 12,
-  },
-  restInfoText: {
-    color: HEVY_BLUE,
-    fontSize: 13,
-    fontWeight: '600',
-  },
-
-  // Notes Drawer
-  notesDrawer: {
-    marginHorizontal: 16,
-    marginBottom: 12,
-    padding: 12,
+    backgroundColor: SURFACE_CONTROL,
     borderRadius: 10,
-    backgroundColor: SURFACE_SHEET,
-    borderWidth: 1,
-    borderColor: BORDER_SUBTLE,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  noteGroup: {
-    marginBottom: 12,
-  },
-  noteGroupTitle: {
-    color: HEVY_BLUE,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    marginBottom: 6,
-  },
-  noNotesText: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontStyle: 'italic',
-  },
-  noteRow: {
-    backgroundColor: SURFACE_CONTROL,
-    borderRadius: 8,
-    padding: 10,
-    marginBottom: 6,
+  pillText: {
+    color: '#E5EAF2',
+    fontSize: 13,
+    fontWeight: '600',
   },
 
-  restEditorSubtitle: {
-  color: '#9BA5B4',
-  fontSize: 14,
-  marginTop: 8,
-  marginBottom: 16,
-},
-restTimerInput: {
-  backgroundColor: SURFACE_CONTROL,
-  borderRadius: 10,
-  padding: 14,
-  color: '#FFFFFF',
-  fontSize: 18,
-  marginBottom: 8,
-},
-restEditorHint: {
-  color: '#8D98A8',
-  fontSize: 12,
-  marginBottom: 20,
-},
-  noteText: {
-    color: colors.text,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  noteActions: {
+  // Inline note rows
+  noteLine: {
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 16,
-    marginTop: 6,
+    alignItems: 'flex-start',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
   },
-  noteEdit: {
-    color: HEVY_BLUE,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  noteDelete: {
-    color: colors.danger,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  noteEditor: {
-    marginTop: 4,
-  },
-  noteInput: {
-    backgroundColor: SURFACE_CONTROL,
-    borderWidth: 1,
-    borderColor: BORDER_SUBTLE,
-    borderRadius: 8,
+  noteLineInput: {
+    flex: 1,
     color: colors.text,
-    minHeight: 64,
-    padding: 10,
-    fontSize: 13,
+    fontSize: 15,
+    lineHeight: 20,
+    padding: 0,
+    margin: 0,
     textAlignVertical: 'top',
   },
-  noteEditorActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-end',
-    alignItems: 'center',
-    gap: 14,
-    marginTop: 8,
+
+  // Notes type sheet
+  notesTypeTitle: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: '500',
+    textAlign: 'center',
+    paddingBottom: 14,
+    marginBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: BORDER_SUBTLE,
   },
-  noteCancel: {
-    color: colors.textSecondary,
-    fontSize: 13,
+  notesTypeCard: {
+    backgroundColor: SURFACE_CONTROL,
+    borderRadius: 14,
+    overflow: 'hidden',
+  },
+  notesTypeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  notesTypeRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: BORDER_SUBTLE,
+  },
+  notesTypeIcon: {
+    width: 28,
+    alignItems: 'center',
+  },
+  notesTypeRowTitle: {
+    color: colors.text,
+    fontSize: 15,
     fontWeight: '600',
+    marginBottom: 2,
+  },
+  notesTypeRowDesc: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 16,
+  },
+  deleteNoteRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    marginTop: 12,
+    backgroundColor: SURFACE_CONTROL,
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 18,
+  },
+  deleteNoteText: {
+    color: FAILURE_RED,
+    fontSize: 15,
+    fontWeight: '500',
+  },
+
+  // Rest timer editor
+  restEditorSubtitle: {
+    color: '#9BA5B4',
+    fontSize: 14,
+    marginTop: 8,
+    marginBottom: 16,
+  },
+  restTimerInput: {
+    backgroundColor: SURFACE_CONTROL,
+    borderRadius: 10,
+    padding: 14,
+    color: '#FFFFFF',
+    fontSize: 18,
+    marginBottom: 8,
+  },
+  restEditorHint: {
+    color: '#8D98A8',
+    fontSize: 12,
+    marginBottom: 20,
   },
   noteSaveButton: {
     backgroundColor: HEVY_BLUE,
@@ -2266,17 +2491,6 @@ restEditorHint: {
   },
   noteSaveText: {
     color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  addNoteButton: {
-    backgroundColor: SURFACE_CONTROL,
-    borderRadius: 8,
-    paddingVertical: 10,
-    alignItems: 'center',
-  },
-  addNoteText: {
-    color: HEVY_BLUE,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2690,4 +2904,67 @@ restEditorHint: {
     fontSize: 15,
     fontWeight: '700',
   },
+
+  muscleSheet: {
+  backgroundColor: '#111318',
+  borderTopLeftRadius: 22,
+  borderTopRightRadius: 22,
+  paddingHorizontal: 16,
+  paddingTop: 12,
+  paddingBottom: 24,
+  height: '85%',
+},
+
+muscleSheetHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginBottom: 16,
+},
+
+muscleSheetTitle: {
+  color: '#FFFFFF',
+  fontSize: 17,
+  fontWeight: '700',
+},
+
+muscleSheetClose: {
+  color: '#A0A7B4',
+  fontSize: 20,
+  paddingHorizontal: 8,
+},
+
+muscleSheetContent: {
+  paddingBottom: 20,
+},
+statsBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: BORDER_SUBTLE,
+    backgroundColor: colors.background,
+  },
+
+  muscleHeatmapButton: {
+    width: 60,
+    height: 46,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 10,
+    overflow: 'hidden',
+  },
+
+muscleHeatmapIcon: {
+  color: '#579BFF',
+  fontSize: 24,
+},
+
+muscleHeatmapLabel: {
+  color: '#579BFF',
+  fontSize: 9,
+  fontWeight: '700',
+  marginTop: 3,
+},
 });

@@ -28,6 +28,7 @@ interface Props {
   isLoading?: boolean;
   error?: string | null;
   gender?: 'male' | 'female';
+  compact?: boolean;
 }
 
 const ALL_MUSCLE_SLUGS = Object.keys(MUSCLE_LABELS) as MuscleSlug[];
@@ -53,6 +54,7 @@ interface RankedRowProps {
   isSelected: boolean;
   onPress: (slug: MuscleSlug) => void;
 }
+
 
 const RankedMuscleRow = React.memo(function RankedMuscleRow({
   slug,
@@ -107,6 +109,7 @@ export default function MuscleHeatmap({
   isLoading,
   error,
   gender = 'male',
+  compact = false,
 }: Props) {
   const { width } = useWindowDimensions();
   const [selectedSlug, setSelectedSlug] = useState<MuscleSlug | null>(null);
@@ -266,6 +269,39 @@ export default function MuscleHeatmap({
     selectedSlug && totalSets > 0
       ? Math.round((selectedSets / totalSets) * 100)
       : 0;
+
+  
+  if (compact) {
+    return (
+      <View style={styles.compactContainer}>
+        <Animated.View style={[styles.compactStage, { opacity: pulseAnim }]}>
+          <Body
+            data={bodyData}
+            side="front"
+            gender={gender}
+            scale={1}
+            border="none"
+            defaultFill={HEVY_SCALE[0]}
+            defaultStroke={HEATMAP_THEME.muscleSeamStroke}
+            defaultStrokeWidth={1}
+            disabledParts={NON_MUSCLE_PARTS}
+          />
+          <Body
+            data={bodyData}
+            side="back"
+            gender={gender}
+            scale={1}
+            border="none"
+            defaultFill={HEVY_SCALE[0]}
+            defaultStroke={HEATMAP_THEME.muscleSeamStroke}
+            defaultStrokeWidth={1}
+            disabledParts={NON_MUSCLE_PARTS}
+          />
+        </Animated.View>
+      </View>
+    );
+  }
+  
 
   return (
     <View style={styles.container}>
@@ -516,6 +552,21 @@ const styles = StyleSheet.create({
     color: '#7F8898',
     fontWeight: '600',
   },
+  compactContainer: {
+    width: 60,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  compactStage: {
+    width: 420,
+    height: 400,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    transform: [{ scale: 0.115 }],
+  },
   barTrack: {
     width: '100%',
     height: 5,
@@ -526,5 +577,14 @@ const styles = StyleSheet.create({
   barFill: {
     height: '100%',
     borderRadius: 3,
+  },
+  compactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    width: 60,
+    height: 48,
+    overflow: 'hidden',
   },
 });

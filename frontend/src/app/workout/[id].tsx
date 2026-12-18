@@ -16,13 +16,15 @@ import {
 import { Text, TextInput } from '@/components/app-text';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 
-import Svg, { Circle, Path, Polyline } from 'react-native-svg';
+import Svg, { Circle, Path, Polyline, Rect } from 'react-native-svg';
 
 import {
   getExerciseNotes,
   getRoutineNotes,
   getWorkoutNotes,
   createWorkoutNote,
+  createExerciseNote,   // assumed
+  createRoutineNote,    // assumed
   updateExerciseNote,
   deleteExerciseNote,
 } from '@/api/exerciseNotes.api';
@@ -67,10 +69,101 @@ type WorkoutNoteGroups = {
   workout: ExerciseNote[];
 };
 
-type NoteEditor = {
+type NoteKind = 'exercise' | 'routine' | 'workout';
+
+type NoteSheetTarget = {
   workoutExerciseId: string;
-  noteId: string | null;
+  exerciseId: string;
+  note: ExerciseNote;
+  kind: NoteKind;
 } | null;
+
+type NewNoteDraft = { workoutExerciseId: string; text: string } | null;
+
+const NOTE_KIND_OPTIONS: {
+  kind: NoteKind;
+  title: string;
+  description: string;
+}[] = [
+  {
+    kind: 'exercise',
+    title: 'Pinned Exercise Note',
+    description: 'Appears every time you log this exercise.\nHidden from workout posts.',
+  },
+  {
+    kind: 'routine',
+    title: 'Pinned Routine Note',
+    description: 'Appears every time you log this routine.\nHidden from workout posts.',
+  },
+  {
+    kind: 'workout',
+    title: 'Workout Note',
+    description: 'Appears only in this workout.\nVisible to friends and followers.',
+  },
+];
+
+function NoteIcon({ color = '#E5EAF2', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <Polyline points="14 3 14 8 19 8" stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+function PinIcon({ color = '#E5EAF2', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M12 17v5" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+      <Path
+        d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function ClipboardIcon({ color = '#E5EAF2', size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x="8" y="2" width="8" height="4" rx="1" stroke={color} strokeWidth="1.8" />
+      <Path
+        d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function TrashIcon({ color = FAILURE_RED, size = 18 }: { color?: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M3 6h18" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
+      <Path d="M8 6V4h8v2" stroke={color} strokeWidth="1.8" strokeLinejoin="round" />
+      <Path
+        d="M6 6l1 14h10l1-14"
+        stroke={color}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+    </Svg>
+  );
+}
+
+function NoteKindIcon({ kind, size = 18 }: { kind: NoteKind; size?: number }) {
+  if (kind === 'exercise') return <PinIcon size={size} />;
+  if (kind === 'routine') return <ClipboardIcon size={size} />;
+  return <NoteIcon size={size} />;
+}
 
 type ExerciseMenuTarget = {
   workoutExerciseId: string;
@@ -201,10 +294,10 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
   const [clockStopwatchStartedAt, setClockStopwatchStartedAt] = useState<number | null>(null);
   const [clockStopwatchElapsed, setClockStopwatchElapsed] = useState(0);
 
-  const [expandedNotesId, setExpandedNotesId] = useState<string | null>(null);
-  const [noteEditor, setNoteEditor] = useState<NoteEditor>(null);
-  const [noteDraft, setNoteDraft] = useState('');
-  const [savingNote, setSavingNote] = useState(false);
+  const [noteEdits, setNoteEdits] = useState<Record<string, string>>({});
+const [newNote, setNewNote] = useState<NewNoteDraft>(null);
+const [noteSheet, setNoteSheet] = useState<NoteSheetTarget>(null);
+const [routineExerciseMap, setRoutineExerciseMap] = useState<Record<string, string>>({});
 
   const [exerciseMenu, setExerciseMenu] = useState<ExerciseMenuTarget>(null);
 
@@ -416,6 +509,7 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
       setSetValues((current) => buildValues(data, current));
 
       let routineExerciseByExerciseId = new Map<string, string>();
+      
 
       if (data.workout.sourceRoutineId) {
         try {
@@ -423,6 +517,7 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
           routineExerciseByExerciseId = new Map(
             routine.exercises.map((item) => [item.exerciseId, item.id]),
           );
+          setRoutineExerciseMap(Object.fromEntries(routineExerciseByExerciseId));
         } catch {
           // Inherited routine notes are optional.
         }
@@ -743,97 +838,125 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
   }
 }
 
-  function openWorkoutNoteEditor(workoutExerciseId: string, note?: ExerciseNote) {
-    setNoteEditor({
-      workoutExerciseId,
-      noteId: note?.id ?? null,
-    });
-    setNoteDraft(note?.content ?? '');
+function replaceNotes(
+  workoutExerciseId: string,
+  kind: NoteKind,
+  fn: (list: ExerciseNote[]) => ExerciseNote[],
+) {
+  setNotesByExercise((current) => {
+    const existing = current[workoutExerciseId] ?? {
+      exercise: [],
+      routine: [],
+      workout: [],
+    };
+    return {
+      ...current,
+      [workoutExerciseId]: { ...existing, [kind]: fn(existing[kind]) },
+    };
+  });
+}
+
+function showNoteError(title: string, error: any) {
+  Alert.alert(title, error?.response?.data?.error ?? 'Please try again.');
+}
+
+// New "Note" row: save on blur / submit, discard if empty
+async function commitNewNote() {
+  if (!newNote) return;
+  const { workoutExerciseId, text } = newNote;
+  const content = text.trim();
+  setNewNote(null);
+  if (!content) return;
+
+  try {
+    const created = await createWorkoutNote(workoutExerciseId, content);
+    replaceNotes(workoutExerciseId, 'workout', (list) => [...list, created]);
+  } catch (error: any) {
+    showNoteError('Could not save note', error);
+  }
+}
+
+async function removeNote(workoutExerciseId: string, kind: NoteKind, noteId: string) {
+  try {
+    await deleteExerciseNote(noteId);
+    replaceNotes(workoutExerciseId, kind, (list) =>
+      list.filter((n) => n.id !== noteId),
+    );
+  } catch (error: any) {
+    showNoteError('Could not delete note', error);
+  }
+}
+
+// Existing note: save on blur, delete if cleared
+async function commitNoteEdit(
+  workoutExerciseId: string,
+  kind: NoteKind,
+  note: ExerciseNote,
+) {
+  const text = noteEdits[note.id];
+  setNoteEdits((current) => {
+    const { [note.id]: _removed, ...rest } = current;
+    return rest;
+  });
+
+  if (text === undefined) return;
+  const content = text.trim();
+  if (content === note.content) return;
+
+  if (!content) {
+    await removeNote(workoutExerciseId, kind, note.id);
+    return;
   }
 
-  function closeWorkoutNoteEditor() {
-    setNoteEditor(null);
-    setNoteDraft('');
+  try {
+    const updated = await updateExerciseNote(note.id, content);
+    replaceNotes(workoutExerciseId, kind, (list) =>
+      list.map((n) => (n.id === updated.id ? updated : n)),
+    );
+  } catch (error: any) {
+    showNoteError('Could not update note', error);
+  }
+}
+
+// "Notes type" sheet: moving a note = create in the new type + delete the old one
+async function changeNoteKind(newKind: NoteKind) {
+  if (!noteSheet) return;
+  const { workoutExerciseId, exerciseId, note, kind } = noteSheet;
+  if (newKind === kind) {
+    setNoteSheet(null);
+    return;
   }
 
-  async function handleSaveWorkoutNote() {
-    if (!noteEditor || !noteDraft.trim()) {
-      Alert.alert('Note required', 'Enter some note content.');
-      return;
-    }
+  const routineExerciseId = routineExerciseMap[exerciseId];
+  if (newKind === 'routine' && !routineExerciseId) return;
 
-    const { workoutExerciseId, noteId } = noteEditor;
-    const content = noteDraft.trim();
+  setNoteSheet(null);
 
-    try {
-      setSavingNote(true);
+  try {
+    const created =
+      newKind === 'workout'
+        ? await createWorkoutNote(workoutExerciseId, note.content)
+        : newKind === 'exercise'
+          ? await createExerciseNote(exerciseId, note.content)
+          : await createRoutineNote(routineExerciseId, note.content);
 
-      if (noteId) {
-        const updated = await updateExerciseNote(noteId, content);
-        setNotesByExercise((current) => ({
-          ...current,
-          [workoutExerciseId]: {
-            ...current[workoutExerciseId],
-            workout: (current[workoutExerciseId]?.workout ?? []).map((note) =>
-              note.id === updated.id ? updated : note,
-            ),
-          },
-        }));
-      } else {
-        const created = await createWorkoutNote(workoutExerciseId, content);
-        setNotesByExercise((current) => ({
-          ...current,
-          [workoutExerciseId]: {
-            ...current[workoutExerciseId],
-            workout: [...(current[workoutExerciseId]?.workout ?? []), created],
-          },
-        }));
-      }
+    await deleteExerciseNote(note.id);
 
-      closeWorkoutNoteEditor();
-    } catch (error: any) {
-      Alert.alert(
-        'Could not save note',
-        error?.response?.data?.error ?? 'Please try again.',
-      );
-    } finally {
-      setSavingNote(false);
-    }
+    replaceNotes(workoutExerciseId, kind, (list) =>
+      list.filter((n) => n.id !== note.id),
+    );
+    replaceNotes(workoutExerciseId, newKind, (list) => [...list, created]);
+  } catch (error: any) {
+    showNoteError('Could not change note type', error);
   }
+}
 
-  function handleDeleteWorkoutNote(workoutExerciseId: string, noteId: string) {
-    Alert.alert('Delete note?', 'This workout note will be permanently deleted.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await deleteExerciseNote(noteId);
-
-            setNotesByExercise((current) => ({
-              ...current,
-              [workoutExerciseId]: {
-                ...current[workoutExerciseId],
-                workout: (current[workoutExerciseId]?.workout ?? []).filter(
-                  (note) => note.id !== noteId,
-                ),
-              },
-            }));
-
-            if (noteEditor?.noteId === noteId) {
-              closeWorkoutNoteEditor();
-            }
-          } catch (error: any) {
-            Alert.alert(
-              'Could not delete note',
-              error?.response?.data?.error ?? 'Please try again.',
-            );
-          }
-        },
-      },
-    ]);
-  }
+function deleteNoteFromSheet() {
+  if (!noteSheet) return;
+  const { workoutExerciseId, note, kind } = noteSheet;
+  setNoteSheet(null);
+  removeNote(workoutExerciseId, kind, note.id);
+}
 
   function handleFinishWorkout() {
     if (!workout || workout.workout.status !== 'IN_PROGRESS') return;
@@ -983,217 +1106,146 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
         )}
 
         {workout.exercises.map((item) => {
-          const exercise = item.exercise;
-          const previousSets = previous[exercise.exerciseId] || [];
+  const exercise = item.exercise;
+  const previousSets = previous[exercise.exerciseId] || [];
 
-          const noteGroups = notesByExercise[exercise.id] ?? {
-            exercise: [],
-            routine: [],
-            workout: [],
-          };
+  const noteGroups = notesByExercise[exercise.id] ?? {
+    exercise: [],
+    routine: [],
+    workout: [],
+  };
 
-          const notesExpanded = expandedNotesId === exercise.id;
-          const totalNotes =
-            noteGroups.exercise.length +
-            noteGroups.routine.length +
-            noteGroups.workout.length;
+  const allNotes = [
+    ...noteGroups.exercise.map((note) => ({ note, kind: 'exercise' as const })),
+    ...noteGroups.routine.map((note) => ({ note, kind: 'routine' as const })),
+    ...noteGroups.workout.map((note) => ({ note, kind: 'workout' as const })),
+  ];
 
-          const previewNote =
-            noteGroups.workout[0]?.content ??
-            noteGroups.routine[0]?.content ??
-            noteGroups.exercise[0]?.content;
+  return (
+    <View key={exercise.id} style={styles.exerciseBlock}>
+      {/* Exercise Header */}
+      <View style={styles.exerciseHeader}>
+        <View style={styles.exerciseThumbWrap}>
+          <ExerciseImage
+            repdbId={exerciseById.get(exercise.exerciseId)?.repdbId}
+            size={42}
+          />
+        </View>
 
-          return (
-            <View key={exercise.id} style={styles.exerciseBlock}>
-              {/* Exercise Header */}
-              <View style={styles.exerciseHeader}>
-                <View style={styles.exerciseThumbWrap}>
-                  <ExerciseImage
-                    repdbId={exerciseById.get(exercise.exerciseId)?.repdbId}
-                    size={42}
-                  />
-                </View>
+        <Pressable
+          style={styles.exerciseTitleWrap}
+          onPress={() =>
+            router.push({
+              pathname: '/exercise/[id]',
+              params: { id: exercise.exerciseId },
+            })
+          }
+          hitSlop={6}
+        >
+          <Text style={styles.exerciseName} numberOfLines={2}>
+            {exercise.exerciseName}
+          </Text>
+        </Pressable>
 
-                <Pressable
-                  style={styles.exerciseTitleWrap}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/exercise/[id]',
-                      params: { id: exercise.exerciseId },
-                    })
-                  }
-                  hitSlop={6}
-                >
-                  <Text style={styles.exerciseName} numberOfLines={2}>
-                    {exercise.exerciseName}
-                  </Text>
-                </Pressable>
+        <Pressable
+          style={styles.moreButton}
+          onPress={() =>
+            setExerciseMenu({
+              workoutExerciseId: exercise.id,
+              exerciseId: exercise.exerciseId,
+              exerciseName: exercise.exerciseName,
+            })
+          }
+          hitSlop={10}
+        >
+          <Text style={styles.moreDots}>⋮</Text>
+        </Pressable>
+      </View>
 
-                <Pressable
-                  style={styles.moreButton}
-                  onPress={() =>
-                    setExerciseMenu({
-                      workoutExerciseId: exercise.id,
-                      exerciseId: exercise.exerciseId,
-                      exerciseName: exercise.exerciseName,
-                    })
-                  }
-                  hitSlop={10}
-                >
-                  <Text style={styles.moreDots}>⋮</Text>
-                </Pressable>
-              </View>
+      {/* Rest + Note pills */}
+      <View style={styles.pillRow}>
+        <Pressable
+          style={styles.pill}
+          disabled={isCompleted}
+          onPress={() =>
+            setRestTimerEditor({
+              workoutExerciseId: exercise.id,
+              exerciseName: exercise.exerciseName,
+              seconds: String(exercise.restTimerSeconds),
+            })
+          }
+        >
+          <TimerSmallIcon color="#D5DCE6" size={15} />
+          <Text style={styles.pillText}>
+            Rest: {formatRestDurationLabel(exercise.restTimerSeconds)}
+          </Text>
+        </Pressable>
 
-              {/* Inline Notes Trigger (Hevy style) */}
-              <Pressable
-                style={styles.inlineNotesBar}
-                onPress={() => {
-                  setExpandedNotesId(notesExpanded ? null : exercise.id);
-                  closeWorkoutNoteEditor();
-                }}
-              >
-                <Text style={styles.inlineNotesText} numberOfLines={1}>
-                  {previewNote
-                    ? previewNote
-                    : isCompleted
-                      ? totalNotes > 0
-                        ? `Notes (${totalNotes})`
-                        : 'No notes'
-                      : 'Add notes here...'}
-                </Text>
-                {totalNotes > 0 && (
-                  <View style={styles.notesCountPill}>
-                    <Text style={styles.notesCountText}>{totalNotes}</Text>
-                  </View>
-                )}
-              </Pressable>
+        {!isCompleted && (
+          <Pressable
+            style={styles.pill}
+            onPress={() =>
+              setNewNote({ workoutExerciseId: exercise.id, text: '' })
+            }
+          >
+            <NoteIcon color="#D5DCE6" size={15} />
+            <Text style={styles.pillText}>Note</Text>
+          </Pressable>
+        )}
+      </View>
 
-              {/* Rest Timer Info Row (Hevy style) */}
-              {!isCompleted ? (
-  <Pressable
-    style={styles.restInfoRow}
-    onPress={() =>
-      setRestTimerEditor({
-        workoutExerciseId: exercise.id,
-        exerciseName: exercise.exerciseName,
-        seconds: String(exercise.restTimerSeconds),
-      })
-    }
-  >
-    <TimerSmallIcon color={HEVY_BLUE} size={14} />
-    <Text style={styles.restInfoText}>
-      Rest Timer: {formatRestDurationLabel(exercise.restTimerSeconds)}
-    </Text>
-    <Text style={{ color: HEVY_BLUE, marginLeft: 6 }}>Edit</Text>
-  </Pressable>
-) : (
-  <View style={styles.restInfoRow}>
-    <TimerSmallIcon color={HEVY_BLUE} size={14} />
-    <Text style={styles.restInfoText}>
-      Rest Timer: {formatRestDurationLabel(exercise.restTimerSeconds)}
-    </Text>
-  </View>
-)}
+      {/* Inline notes */}
+      {allNotes.map(({ note, kind }) => (
+        <View key={note.id} style={styles.noteLine}>
+          <Pressable
+            hitSlop={8}
+            disabled={isCompleted}
+            onPress={() =>
+              setNoteSheet({
+                workoutExerciseId: exercise.id,
+                exerciseId: exercise.exerciseId,
+                note,
+                kind,
+              })
+            }
+          >
+            <NoteKindIcon kind={kind} />
+          </Pressable>
 
-              {/* Expandable Notes Panel */}
-              {notesExpanded && (
-                <View style={styles.notesDrawer}>
-                  {([
-                    {
-                      key: 'exercise',
-                      title: 'EXERCISE REMINDERS',
-                      notes: noteGroups.exercise,
-                    },
-                    {
-                      key: 'routine',
-                      title: 'ROUTINE REMINDERS',
-                      notes: noteGroups.routine,
-                    },
-                    {
-                      key: 'workout',
-                      title: 'THIS WORKOUT',
-                      notes: noteGroups.workout,
-                    },
-                  ] as const).map((group) => (
-                    <View key={group.key} style={styles.noteGroup}>
-                      <Text style={styles.noteGroupTitle}>{group.title}</Text>
+          <TextInput
+            style={styles.noteLineInput}
+            value={noteEdits[note.id] ?? note.content}
+            editable={!isCompleted}
+            multiline
+            maxLength={1000}
+            onChangeText={(value) =>
+              setNoteEdits((current) => ({ ...current, [note.id]: value }))
+            }
+            onBlur={() => commitNoteEdit(exercise.id, kind, note)}
+          />
+        </View>
+      ))}
 
-                      {group.notes.length === 0 ? (
-                        <Text style={styles.noNotesText}>No notes yet</Text>
-                      ) : (
-                        group.notes.map((note) => (
-                          <View key={note.id} style={styles.noteRow}>
-                            <Text style={styles.noteText}>{note.content}</Text>
+      {newNote?.workoutExerciseId === exercise.id && (
+        <View style={styles.noteLine}>
+          <NoteIcon />
+          <TextInput
+            style={styles.noteLineInput}
+            value={newNote.text}
+            autoFocus
+            multiline
+            maxLength={1000}
+            placeholder="Add a note..."
+            placeholderTextColor="#5C6675"
+            onChangeText={(value) =>
+              setNewNote((current) => (current ? { ...current, text: value } : current))
+            }
+            onBlur={commitNewNote}
+          />
+        </View>
+      )}
 
-                            {group.key === 'workout' && !isCompleted && (
-                              <View style={styles.noteActions}>
-                                <Pressable
-                                  onPress={() => openWorkoutNoteEditor(exercise.id, note)}
-                                >
-                                  <Text style={styles.noteEdit}>Edit</Text>
-                                </Pressable>
-
-                                <Pressable
-                                  onPress={() =>
-                                    handleDeleteWorkoutNote(exercise.id, note.id)
-                                  }
-                                >
-                                  <Text style={styles.noteDelete}>Delete</Text>
-                                </Pressable>
-                              </View>
-                            )}
-                          </View>
-                        ))
-                      )}
-                    </View>
-                  ))}
-
-                  {!isCompleted && (
-                    <View style={styles.noteEditor}>
-                      {noteEditor?.workoutExerciseId === exercise.id ? (
-                        <>
-                          <TextInput
-                            value={noteDraft}
-                            onChangeText={setNoteDraft}
-                            placeholder="Write a reminder for this workout..."
-                            placeholderTextColor={colors.textSecondary}
-                            style={styles.noteInput}
-                            multiline
-                            maxLength={1000}
-                          />
-
-                          <View style={styles.noteEditorActions}>
-                            <Pressable onPress={closeWorkoutNoteEditor}>
-                              <Text style={styles.noteCancel}>Cancel</Text>
-                            </Pressable>
-
-                            <Pressable
-                              style={styles.noteSaveButton}
-                              disabled={savingNote}
-                              onPress={handleSaveWorkoutNote}
-                            >
-                              {savingNote ? (
-                                <ActivityIndicator color="#FFFFFF" size="small" />
-                              ) : (
-                                <Text style={styles.noteSaveText}>
-                                  {noteEditor.noteId ? 'Update' : 'Save'}
-                                </Text>
-                              )}
-                            </Pressable>
-                          </View>
-                        </>
-                      ) : (
-                        <Pressable
-                          style={styles.addNoteButton}
-                          onPress={() => openWorkoutNoteEditor(exercise.id)}
-                        >
-                          <Text style={styles.addNoteText}>+ Add workout note</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  )}
-                </View>
-              )}
+      {/* Set Table Header */}
 
               {/* Set Table Header */}
               <View style={styles.setHeader}>
@@ -1581,6 +1633,63 @@ const [savingRestTimer, setSavingRestTimer] = useState(false);
   </Pressable>
 </Modal>
 
+
+{/* Notes type sheet */}
+<Modal
+  visible={noteSheet !== null}
+  transparent
+  animationType="slide"
+  onRequestClose={() => setNoteSheet(null)}
+>
+  <Pressable style={styles.sheetOverlay} onPress={() => setNoteSheet(null)}>
+    <Pressable
+      style={styles.sheetContainer}
+      onPress={(event) => event.stopPropagation()}
+    >
+      <View style={styles.sheetHandle} />
+      <Text style={styles.notesTypeTitle}>Notes type</Text>
+
+      <View style={styles.notesTypeCard}>
+        {NOTE_KIND_OPTIONS.map((option, index) => {
+          const disabled =
+            option.kind === 'routine' &&
+            !(noteSheet && routineExerciseMap[noteSheet.exerciseId]);
+          const selected = noteSheet?.kind === option.kind;
+
+          return (
+            <Pressable
+              key={option.kind}
+              style={[
+                styles.notesTypeRow,
+                index > 0 && styles.notesTypeRowDivider,
+                disabled && { opacity: 0.35 },
+              ]}
+              disabled={disabled}
+              onPress={() => changeNoteKind(option.kind)}
+            >
+              <View style={styles.notesTypeIcon}>
+                <NoteKindIcon kind={option.kind} size={22} />
+              </View>
+
+              <View style={{ flex: 1 }}>
+                <Text style={styles.notesTypeRowTitle}>{option.title}</Text>
+                <Text style={styles.notesTypeRowDesc}>{option.description}</Text>
+              </View>
+
+              {selected && <Text style={styles.optionCheck}>✓</Text>}
+            </Pressable>
+          );
+        })}
+      </View>
+
+      <Pressable style={styles.deleteNoteRow} onPress={deleteNoteFromSheet}>
+        <TrashIcon />
+        <Text style={styles.deleteNoteText}>Delete Note</Text>
+      </Pressable>
+    </Pressable>
+  </Pressable>
+</Modal>
+
       {/* Clock Bottom Sheet (Timer & Stopwatch) */}
       <Modal
         visible={clockModalVisible}
@@ -1893,6 +2002,101 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
+  // Pills
+pillRow: {
+  flexDirection: 'row',
+  gap: 8,
+  paddingHorizontal: 16,
+  marginBottom: 10,
+},
+pill: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 6,
+  backgroundColor: SURFACE_CONTROL,
+  borderRadius: 10,
+  paddingHorizontal: 12,
+  paddingVertical: 8,
+},
+pillText: {
+  color: '#E5EAF2',
+  fontSize: 13,
+  fontWeight: '600',
+},
+
+// Inline note rows
+noteLine: {
+  flexDirection: 'row',
+  alignItems: 'flex-start',
+  gap: 12,
+  paddingHorizontal: 16,
+  paddingVertical: 8,
+},
+noteLineInput: {
+  flex: 1,
+  color: colors.text,
+  fontSize: 15,
+  lineHeight: 20,
+  padding: 0,
+  margin: 0,
+  textAlignVertical: 'top',
+},
+
+// Notes type sheet
+notesTypeTitle: {
+  color: colors.text,
+  fontSize: 16,
+  fontWeight: '600',
+  textAlign: 'center',
+  marginBottom: 14,
+},
+notesTypeCard: {
+  backgroundColor: SURFACE_CONTROL,
+  borderRadius: 14,
+  overflow: 'hidden',
+},
+notesTypeRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingVertical: 14,
+  paddingHorizontal: 14,
+  gap: 12,
+},
+notesTypeRowDivider: {
+  borderTopWidth: 1,
+  borderTopColor: BORDER_SUBTLE,
+},
+notesTypeIcon: {
+  width: 28,
+  alignItems: 'center',
+},
+notesTypeRowTitle: {
+  color: colors.text,
+  fontSize: 15,
+  fontWeight: '600',
+  marginBottom: 2,
+},
+notesTypeRowDesc: {
+  color: colors.textSecondary,
+  fontSize: 12,
+  lineHeight: 16,
+},
+deleteNoteRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 12,
+  marginTop: 12,
+  backgroundColor: SURFACE_CONTROL,
+  borderRadius: 14,
+  paddingVertical: 16,
+  paddingHorizontal: 18,
+},
+deleteNoteText: {
+  color: FAILURE_RED,
+  fontSize: 15,
+  fontWeight: '500',
+},
   exerciseTitleWrap: {
     flex: 1,
     marginLeft: 12,

@@ -196,7 +196,6 @@ public class WorkoutController {
                         workoutId,
                         exerciseId,
                         request.restTimerSeconds()
-
         );
     }
 }

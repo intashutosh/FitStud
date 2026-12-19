@@ -1380,13 +1380,9 @@ export default function ActiveWorkoutScreen() {
           onPress={() => setShowMuscleDistribution(true)}
           hitSlop={8}
         >
-          <View pointerEvents="none" style={{width: 44, height:44}}>
-            <MuscleHeatmap
-              muscles={workoutMuscles}
-              gender="male"
-              compact
-            />
-          </View>
+          <View pointerEvents="none" style={{ width: 52, height: 44 }}>
+  <MuscleHeatmap muscles={workoutMuscles} gender="male" compact />
+</View>
         </Pressable>
       </View>
 

@@ -1,4 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
+
+import { colors } from '@/theme/colors';
 import {
   ActivityIndicator,
   Alert,
@@ -206,7 +208,7 @@ const maxMuscleSets = Math.max(
   if (loading) {
     return (
       <SafeAreaView style={styles.center}>
-        <ActivityIndicator size="large" color={BLUE} />
+        <ActivityIndicator size="large" color={colors.primary} />
       </SafeAreaView>
     );
   }
@@ -224,15 +226,18 @@ const maxMuscleSets = Math.max(
       <ScrollView
         showsVerticalScrollIndicator={false}
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => {
-              setRefreshing(true);
-              loadStatistics();
-            }}
-            tintColor={BLUE}
-          />
-        }
+  <RefreshControl
+    refreshing={refreshing}
+    onRefresh={() => {
+      setRefreshing(true);
+      loadStatistics();
+      loadMuscleAnalytics();
+    }}
+    tintColor={colors.primary}
+    colors={[colors.primary]}
+    progressBackgroundColor={colors.surface}
+  />
+}
       >
         <View style={styles.intro}>
           <Text style={styles.eyebrow}>YOUR PERFORMANCE</Text>
@@ -338,7 +343,7 @@ const maxMuscleSets = Math.max(
   <Text style={styles.sectionTitle}>MUSCLE HEATMAP</Text>
 
   {muscleLoading ? (
-    <ActivityIndicator color={BLUE} />
+    <ActivityIndicator color={colors.primary} />
   ) : (
     <MuscleHeatmap muscles={muscleAnalytics?.muscles ?? []} />
   )}
@@ -362,7 +367,7 @@ const maxMuscleSets = Math.max(
 
     {muscleLoading ? (
       <ActivityIndicator
-        color={BLUE}
+        color={colors.primary}
         style={{ marginVertical: 25 }}
       />
     ) : muscleBreakdown.length === 0 ? (
@@ -375,8 +380,8 @@ const maxMuscleSets = Math.max(
           <View key={item.muscle} style={styles.muscleItem}>
             <View style={styles.muscleHeader}>
               <Text style={styles.muscleName}>
-                {item.muscle}
-              </Text>
+  {item.muscle.replace(/_/g, ' ')}
+</Text>
 
               <Text style={styles.muscleValue}>
                 {item.effectiveSets.toFixed(1)}
@@ -429,118 +434,351 @@ function StatCard({ label, value }: { label: string; value: string }) {
     </View>
   );
 }
-
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#000' },
-  center: { flex: 1, backgroundColor: '#101010', alignItems: 'center', justifyContent: 'center' },
-  header: { height: 52, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderBottomWidth: 1, borderBottomColor: '#1E1E1E' },
-  backButton: { width: 35 },
-  backText: { color: '#FFF', fontSize: 32, lineHeight: 36 },
-  headerTitle: { color: '#FFF', fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
-  headerSpacer: { width: 35 },
-  intro: { paddingHorizontal: 20, paddingTop: 25, paddingBottom: 18 },
-  eyebrow: { color: BLUE, fontSize: 10, fontWeight: '900', letterSpacing: 1.4 },
-  title: { color: '#FFF', fontSize: 25, fontWeight: '900', marginTop: 7 },
-  subtitle: { color: '#929292', fontSize: 12, marginTop: 6 },
-  periodRow: { flexDirection: 'row', marginHorizontal: 18, gap: 7, marginBottom: 16 },
-  periodButton: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 18, backgroundColor: '#202020' },
-  periodButtonActive: { backgroundColor: BLUE },
-  periodText: { color: '#AAA', fontSize: 10, fontWeight: '800' },
-  periodTextActive: { color: '#FFF' },
-  chartCard: { marginHorizontal: 16, backgroundColor: '#111', borderWidth: 1, borderColor: '#242424', borderRadius: 14, padding: 16 },
-  chartTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  cardEyebrow: { color: '#929292', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  chartTotal: { color: '#FFF', fontSize: 25, fontWeight: '900', marginTop: 6 },
-  periodCaption: { color: '#777', fontSize: 10 },
-  metricSwitch: { flexDirection: 'row', gap: 8, marginTop: 18 },
-  metricButton: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: '#252525' },
-  metricButtonActive: { backgroundColor: BLUE },
-  metricUnavailable: { opacity: 0.45 },
-  metricText: { color: '#CCC', fontSize: 10, fontWeight: '800' },
-  metricTextActive: { color: '#FFF' },
-  chart: { height: 175, flexDirection: 'row', alignItems: 'flex-end', marginTop: 20, borderBottomWidth: 1, borderBottomColor: '#303030', paddingHorizontal: 2 },
-  chartColumn: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
-  barArea: { width: '54%', height: 140, justifyContent: 'flex-end', backgroundColor: '#191919', borderTopLeftRadius: 4, borderTopRightRadius: 4, overflow: 'hidden' },
-  bar: { width: '100%', backgroundColor: '#078DF0', borderTopLeftRadius: 4, borderTopRightRadius: 4 },
-  barLabel: { color: '#888', fontSize: 9, marginTop: 8, marginBottom: 6 },
-  chartNote: { color: '#666', fontSize: 9, marginTop: 10 },
-  section: { marginHorizontal: 18, marginTop: 26 },
-  sectionTitle: { color: '#FFF', fontSize: 12, fontWeight: '900', letterSpacing: 1, marginBottom: 12 },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  statCard: { width: '48%', minHeight: 86, backgroundColor: '#1B1B1B', borderRadius: 11, padding: 14, justifyContent: 'center' },
-  statValue: { color: '#FFF', fontSize: 20, fontWeight: '900' },
-  statLabel: { color: '#929292', fontSize: 10, marginTop: 5 },
-  volumeCard: { backgroundColor: '#18283F', borderRadius: 12, padding: 16, marginTop: 12 },
-  volumeLabel: { color: '#A9C8F3', fontSize: 9, fontWeight: '900', letterSpacing: 1 },
-  volumeValue: { color: '#FFF', fontSize: 25, fontWeight: '900', marginTop: 6 },
-  volumeHint: { color: '#A9C8F3', fontSize: 10, marginTop: 5 },
-  emptyState: { marginHorizontal: 18, marginTop: 20, padding: 18, borderRadius: 12, backgroundColor: '#1B1B1B' },
-  emptyTitle: { color: '#FFF', fontSize: 13, fontWeight: '800' },
-  emptyText: { color: '#929292', fontSize: 11, marginTop: 6 },
-  footerSpace: { height: 40 },
+  screen: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  center: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  header: {
+    height: 54,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+  },
+  backButton: {
+    width: 36,
+    justifyContent: 'center',
+  },
+  backText: {
+    color: colors.text,
+    fontSize: 30,
+    lineHeight: 34,
+  },
+  headerTitle: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+    letterSpacing: 0.4,
+  },
+  headerSpacer: {
+    width: 36,
+  },
+
+  // Intro
+  intro: {
+    paddingHorizontal: 18,
+    paddingTop: 22,
+    paddingBottom: 16,
+  },
+  eyebrow: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 1.1,
+  },
+  title: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+    marginTop: 6,
+  },
+  subtitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 5,
+  },
+
+  // Period selector
+  periodRow: {
+    flexDirection: 'row',
+    marginHorizontal: 16,
+    gap: 8,
+    marginBottom: 16,
+  },
+  periodButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceElevated,
+  },
+  periodButtonActive: {
+    backgroundColor: colors.primary,
+  },
+  periodText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  periodTextActive: {
+    color: colors.onPrimary,
+    fontWeight: '600',
+  },
+
+  // Main chart card
+  chartCard: {
+    marginHorizontal: 16,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 14,
+    padding: 16,
+  },
+  chartTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  cardEyebrow: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.7,
+  },
+  chartTotal: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    marginTop: 5,
+  },
+  periodCaption: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  metricSwitch: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 16,
+  },
+  metricButton: {
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 18,
+    backgroundColor: colors.surfaceElevated,
+  },
+  metricButtonActive: {
+    backgroundColor: colors.primary,
+  },
+  metricUnavailable: {
+    opacity: 0.45,
+  },
+  metricText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  metricTextActive: {
+    color: colors.onPrimary,
+    fontWeight: '600',
+  },
+  chart: {
+    height: 175,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginTop: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingHorizontal: 2,
+  },
+  chartColumn: {
+    flex: 1,
+    height: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  barArea: {
+    width: '54%',
+    height: 140,
+    justifyContent: 'flex-end',
+    backgroundColor: colors.surfaceElevated,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    overflow: 'hidden',
+  },
+  bar: {
+    width: '100%',
+    backgroundColor: colors.primary,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+  },
+  barLabel: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    marginTop: 8,
+    marginBottom: 6,
+  },
+  chartNote: {
+    color: colors.textMuted,
+    fontSize: 11,
+    marginTop: 10,
+  },
+
+  // Sections & Overview
+  section: {
+    marginHorizontal: 16,
+    marginTop: 24,
+  },
+  sectionTitle: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.7,
+    marginBottom: 12,
+  },
+  statsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  statCard: {
+    width: '48.4%',
+    minHeight: 84,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 12,
+    padding: 14,
+    justifyContent: 'center',
+  },
+  statValue: {
+    color: colors.text,
+    fontSize: 20,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  statLabel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  volumeCard: {
+    backgroundColor: colors.surfacePrimary,
+    borderWidth: 1,
+    borderColor: colors.primaryMuted,
+    borderRadius: 12,
+    padding: 16,
+    marginTop: 10,
+  },
+  volumeLabel: {
+    color: colors.primary,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.7,
+  },
+  volumeValue: {
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+    marginTop: 6,
+  },
+  volumeHint: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginTop: 4,
+  },
+
+  // Muscle Distribution
   muscleCard: {
-  backgroundColor: '#111',
-  borderWidth: 1,
-  borderColor: '#242424',
-  borderRadius: 14,
-  padding: 16,
-},
-muscleTotal: {
-  color: '#FFF',
-  fontSize: 30,
-  fontWeight: '900',
-},
-muscleSubtitle: {
-  color: '#AAA',
-  fontSize: 11,
-  marginTop: 2,
-},
-muscleExplanation: {
-  color: '#666',
-  fontSize: 9,
-  marginTop: 8,
-  marginBottom: 20,
-},
-muscleEmpty: {
-  color: '#929292',
-  fontSize: 11,
-  paddingVertical: 20,
-},
-muscleList: {
-  gap: 19,
-},
-muscleItem: {
-  gap: 7,
-},
-muscleHeader: {
-  flexDirection: 'row',
-  justifyContent: 'space-between',
-  alignItems: 'center',
-},
-muscleName: {
-  color: '#EEE',
-  fontSize: 12,
-  fontWeight: '700',
-  textTransform: 'capitalize',
-},
-muscleValue: {
-  color: BLUE,
-  fontSize: 12,
-  fontWeight: '800',
-},
-muscleBarBackground: {
-  height: 7,
-  backgroundColor: '#292929',
-  borderRadius: 5,
-  overflow: 'hidden',
-},
-muscleBar: {
-  height: '100%',
-  backgroundColor: BLUE,
-  borderRadius: 5,
-},
-muscleMeta: {
-  color: '#777',
-  fontSize: 9,
-},
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 14,
+    padding: 16,
+  },
+  muscleTotal: {
+    color: colors.text,
+    fontSize: 28,
+    fontWeight: '700',
+    fontVariant: ['tabular-nums'],
+  },
+  muscleSubtitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 2,
+  },
+  muscleExplanation: {
+    color: colors.textMuted,
+    fontSize: 11,
+    marginTop: 6,
+    marginBottom: 18,
+  },
+  muscleEmpty: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    paddingVertical: 18,
+  },
+  muscleList: {
+    gap: 16,
+  },
+  muscleItem: {
+    gap: 6,
+  },
+  muscleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  muscleName: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '500',
+    textTransform: 'capitalize',
+  },
+  muscleValue: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  muscleBarBackground: {
+    height: 7,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: 5,
+    overflow: 'hidden',
+  },
+  muscleBar: {
+    height: '100%',
+    backgroundColor: colors.primary,
+    borderRadius: 5,
+  },
+  muscleMeta: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontVariant: ['tabular-nums'],
+  },
+
+  // Empty & footer
+  emptyState: {
+    marginHorizontal: 16,
+    marginTop: 20,
+    padding: 18,
+    borderRadius: 12,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  emptyTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  emptyText: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 6,
+  },
+  footerSpace: {
+    height: 40,
+  },
 });

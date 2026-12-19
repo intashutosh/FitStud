@@ -11,6 +11,8 @@ import {
 import Body, { ExtendedBodyPart, Slug } from 'react-native-body-highlighter';
 import { Text } from '@/components/app-text';
 import { MuscleVolume } from '@/types/analytics';
+
+import { colors } from '@/theme/colors';
 import {
   formatSets,
   getIntensityStep,
@@ -408,7 +410,6 @@ export default function MuscleHeatmap({
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   container: {
     backgroundColor: HEATMAP_THEME.cardBg,
@@ -425,12 +426,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stateText: {
-    color: '#8A93A2',
-    fontSize: 12,
+    color: colors.textSecondary,
+    fontSize: 13,
   },
   errorText: {
-    color: '#F87171',
-    fontSize: 12,
+    color: colors.danger,
+    fontSize: 13,
     textAlign: 'center',
   },
   stageWrapper: {
@@ -454,12 +455,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    backgroundColor: '#11151C',
+    backgroundColor: colors.surfacePrimary,
     borderWidth: 1,
-    borderColor: '#25344A',
+    borderColor: colors.primaryMuted,
     borderRadius: 10,
     paddingHorizontal: 12,
-    paddingVertical: 9,
+    paddingVertical: 10,
     marginTop: 8,
   },
   infoCardLeft: {
@@ -473,14 +474,15 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
   infoName: {
-    color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '600',
   },
   infoStats: {
-    color: '#C7D2E0',
-    fontSize: 12,
-    fontWeight: '700',
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
   legend: {
     flexDirection: 'row',
@@ -499,13 +501,13 @@ const styles = StyleSheet.create({
     borderRadius: 2,
   },
   legendText: {
-    color: '#7A8291',
-    fontSize: 9,
-    fontWeight: '600',
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: '500',
   },
   emptyState: {
-    color: '#8E96A4',
-    fontSize: 12,
+    color: colors.textSecondary,
+    fontSize: 13,
     marginTop: 14,
     textAlign: 'center',
   },
@@ -514,19 +516,19 @@ const styles = StyleSheet.create({
     marginTop: 14,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#191C22',
+    borderTopColor: colors.borderSubtle,
     gap: 8,
   },
   rankedRow: {
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingHorizontal: 8,
     borderRadius: 8,
     borderWidth: 1,
     borderColor: 'transparent',
   },
   rankedRowSelected: {
-    backgroundColor: '#121822',
-    borderColor: '#294063',
+    backgroundColor: colors.surfacePrimary,
+    borderColor: colors.primaryMuted,
   },
   rankedHeader: {
     flexDirection: 'row',
@@ -535,26 +537,38 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
   rankedName: {
-    color: '#D4D8DF',
-    fontSize: 12,
-    fontWeight: '600',
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: '500',
   },
   rankedNameSelected: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-  },
-  rankedSets: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  rankedPercent: {
-    color: '#7F8898',
+    color: colors.primary,
     fontWeight: '600',
   },
+  rankedSets: {
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  rankedPercent: {
+    color: colors.textSecondary,
+    fontWeight: '500',
+  },
+  barTrack: {
+    width: '100%',
+    height: 5,
+    backgroundColor: colors.surfaceElevated,
+    borderRadius: 3,
+    overflow: 'hidden',
+  },
+  barFill: {
+    height: '100%',
+    borderRadius: 3,
+  },
   compactContainer: {
-    width: 60,
-    height: 48,
+    width: 52,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -565,26 +579,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    transform: [{ scale: 0.115 }],
-  },
-  barTrack: {
-    width: '100%',
-    height: 5,
-    backgroundColor: '#1B1F27',
-    borderRadius: 3,
-    overflow: 'hidden',
-  },
-  barFill: {
-    height: '100%',
-    borderRadius: 3,
-  },
-  compactRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    width: 60,
-    height: 48,
-    overflow: 'hidden',
+    transform: [{ scale: 0.11 }],
   },
 });

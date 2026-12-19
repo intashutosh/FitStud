@@ -14,27 +14,29 @@ export const NON_MUSCLE_PARTS: Slug[] = [
   'ankles',
 ];
 
+import { colors } from '@/theme/colors';
+
 /**
- * Hevy-calibrated 5-step intensity scale anchored on #579BFF:
- * Untrained silver musculature -> icy blue -> brand blue -> deep electric blue
+ * 5-step intensity scale anchored on FitStud Blinkit Gold (#F8CB46):
+ * Neutral sculpted silver -> pale gold -> Blinkit Gold -> deep gold -> burnished amber
  */
 export const HEVY_SCALE = [
-  '#B4BDC9', // 0: Untrained (sculpted silver like Hevy)
-  '#8AB9FF', // 1: Low (1% - 25% of max)
-  '#579BFF', // 2: Moderate (26% - 50% of max — FitStud brand blue)
-  '#2579F4', // 3: High (51% - 75% of max)
-  '#0E5EE0', // 4: Peak (76% - 100% of max)
+  '#B8B8BE', // 0: Untrained (neutral sculpted silver — no blue tint)
+  '#FDE8A6', // 1: Low (1% - 25% of max)
+  '#F8CB46', // 2: Moderate (26% - 50% of max — FitStud Blinkit Gold)
+  '#E5A00D', // 3: High (51% - 75% of max)
+  '#C67600', // 4: Peak (76% - 100% of max)
 ] as const;
 
 export const HEATMAP_THEME = {
-  cardBg: '#000000',
-  cardBorder: '#1C1F26',
-  bodyBorder: '#2A2F3A',
-  muscleSeamStroke: '#14171D',
-  selectedStroke: '#FFFFFF',
-  extremityFill: '#6B7380',
-  hairFill: '#3C424D',
-  accent: '#579BFF',
+  cardBg: colors.background,       // '#000000'
+  cardBorder: colors.borderSubtle, // '#1C1C1E'
+  bodyBorder: colors.border,       // '#2C2C2E'
+  muscleSeamStroke: '#141416',
+  selectedStroke: colors.white,    // '#FFFFFF'
+  extremityFill: '#6E6E73',
+  hairFill: '#3A3A3C',
+  accent: colors.primary,          // '#F8CB46'
 } as const;
 
 export const MUSCLE_LABELS: Record<MuscleSlug, string> = {

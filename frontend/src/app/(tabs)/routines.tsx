@@ -11,6 +11,7 @@ import {
   RefreshControl,
   StyleSheet,
   View,
+  TouchableOpacity,
 } from 'react-native';
 import { Text, TextInput } from '@/components/app-text';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -638,48 +639,49 @@ setModalVisible(false);
             </View>
 
             {/* Folder filter chips */}
-            <FlatList
-              horizontal
-              data={folderChips}
-              keyExtractor={(item) => item.id}
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.folderList}
-              renderItem={({ item }) => {
-                const isSelected = selectedFolderId === item.id;
+<FlatList
+  horizontal
+  showsHorizontalScrollIndicator={false}
+  data={folderChips}
+  keyExtractor={(item) => String(item.id)}
+  style={styles.folderSwitch}
+  contentContainerStyle={styles.folderSwitchContent}
+  renderItem={({ item }) => {
+    const isSelected = String(selectedFolderId) === String(item.id);
 
-                return (
-                  <Pressable
-                    style={[
-                      styles.folderChip,
-                      isSelected && styles.folderChipActive,
-                    ]}
-                    onPress={() => setSelectedFolderId(item.id)}
-                    onLongPress={() => {
-                      const folder = folders.find((f) => f.id === item.id);
-                      if (folder) showFolderOptions(folder);
-                    }}
-                  >
-                    <Text
-                      style={[
-                        styles.folderChipText,
-                        isSelected && styles.folderChipTextActive,
-                      ]}
-                    >
-                      {item.name}
-                    </Text>
+    return (
+      <TouchableOpacity
+        style={[
+          styles.folderSwitchButton,
+          isSelected && styles.folderSwitchButtonActive,
+        ]}
+        onPress={() => setSelectedFolderId(item.id)}
+        onLongPress={() => {
+          const folder = folders.find((f) => f.id === item.id);
+          if (folder) showFolderOptions(folder);
+        }}
+      >
+        <Text
+          style={[
+            styles.folderSwitchText,
+            isSelected && styles.folderSwitchTextActive,
+          ]}
+        >
+          {item.name}
+        </Text>
 
-                    <Text
-                      style={[
-                        styles.folderChipCount,
-                        isSelected && styles.folderChipTextActive,
-                      ]}
-                    >
-                      {item.routineCount}
-                    </Text>
-                  </Pressable>
-                );
-              }}
-            />
+        <Text
+          style={[
+            styles.folderSwitchCount,
+            isSelected && styles.folderSwitchTextActive,
+          ]}
+        >
+          {item.routineCount}
+        </Text>
+      </TouchableOpacity>
+    );
+  }}
+/>
 
             {/* Search */}
             {routines.length > 0 && (
@@ -830,7 +832,6 @@ setModalVisible(false);
     </SafeAreaView>
   );
 }
-
 const styles = StyleSheet.create({
   // Layout
   container: {
@@ -869,20 +870,6 @@ const styles = StyleSheet.create({
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
-  },
-  proBadge: {
-    backgroundColor: colors.surfacePrimary,
-    borderWidth: 1,
-    borderColor: colors.primary,
-    borderRadius: 6,
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-  },
-  proText: {
-    color: colors.primary,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
   },
   sectionTabs: {
     flexDirection: 'row',
@@ -984,7 +971,7 @@ const styles = StyleSheet.create({
     marginLeft: 8,
   },
 
-  // Routines header & folder chips
+  // Routines header & folder switch
   routineHeading: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1003,18 +990,18 @@ const styles = StyleSheet.create({
   },
   folderButton: {
     height: 36,
+    paddingHorizontal: 12,
+    borderRadius: 9,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 9,
-    paddingHorizontal: 12,
+    borderColor: colors.borderSubtle,
     alignItems: 'center',
     justifyContent: 'center',
   },
   folderButtonText: {
     color: colors.text,
     fontSize: 13,
-    fontWeight: '500',
+    fontWeight: '600',
   },
   addButton: {
     width: 36,
@@ -1029,40 +1016,41 @@ const styles = StyleSheet.create({
     fontSize: 21,
     fontWeight: '600',
   },
-  folderList: {
-    paddingBottom: 14,
-    gap: 8,
-  },
-  folderChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    borderRadius: 9,
-    paddingHorizontal: 13,
-    paddingVertical: 8,
-    gap: 7,
-  },
-  folderChipActive: {
-    backgroundColor: colors.surfacePrimary,
-    borderColor: colors.primary,
-  },
-  folderChipText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  folderChipTextActive: {
-    color: colors.primary,
-    fontWeight: '600',
-  },
-  folderChipCount: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '600',
-    fontVariant: ['tabular-nums'],
-  },
+  folderSwitch: {
+  marginBottom: 14,
+},
+folderSwitchContent: {
+  gap: 8,
+},
+folderSwitchButton: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  backgroundColor: colors.surface,
+  borderWidth: 1,
+  borderColor: colors.borderSubtle,
+  paddingVertical: 9,
+  paddingHorizontal: 14,
+  borderRadius: 9,
+  gap: 6,
+},
+folderSwitchButtonActive: {
+  backgroundColor: colors.primary,
+  borderColor: colors.primary,
+},
+folderSwitchText: {
+  color: colors.textSecondary,
+  fontSize: 13,
+  fontWeight: '600',
+},
+folderSwitchCount: {
+  color: colors.textMuted,
+  fontSize: 12,
+  fontWeight: '600',
+},
+folderSwitchTextActive: {
+  color: colors.onPrimary,
+},
 
   // Search
   searchBox: {

@@ -184,6 +184,15 @@ public class WorkoutController {
                 getUserId(userDetails), workoutId);
     }
 
+    @DeleteMapping("/{workoutId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void discardWorkout(
+            @AuthenticationPrincipal UserDetails userDetails,
+            @PathVariable UUID workoutId) {
+        workoutService.discardWorkout(
+                getUserId(userDetails), workoutId);
+    }
+
     @PatchMapping("/{workoutId}/exercises/{exerciseId}/rest-timer")
     public WorkoutExerciseResponse updateExerciseRestTimer(
             @AuthenticationPrincipal UserDetails userDetails,

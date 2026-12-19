@@ -349,6 +349,40 @@ public class WorkoutService {
         );
     }
 
+    @Transactional
+    public void discardWorkout(UUID userId, UUID workoutId) {
+
+        Workout workout = workoutRepository
+                .findByIdAndUserIdForUpdate(workoutId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Workout not found"));
+
+        if (workout.getStatus() != WorkoutStatus.IN_PROGRESS) {
+            throw new IllegalStateException(
+                    "Only in-progress workouts can be discarded");
+        }
+
+        List<WorkoutExercise> exercises =
+                workoutExerciseRepository
+                        .findByWorkout_IdOrderByPositionAsc(workoutId);
+
+        for (WorkoutExercise exercise : exercises) {
+            List<WorkoutSet> sets =
+                    workoutSetRepository
+                            .findByWorkoutExercise_IdOrderBySetNumberAsc(
+                                    exercise.getId());
+
+            workoutSetRepository.deleteAll(sets);
+        }
+
+        workoutSetRepository.flush();
+
+        workoutExerciseRepository.deleteAll(exercises);
+        workoutExerciseRepository.flush();
+
+        workoutRepository.delete(workout);
+    }
+
     @Transactional(readOnly = true)
     public List<WorkoutSetResponse> getPreviousPerformance(
             UUID userId,

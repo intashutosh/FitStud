@@ -133,6 +133,10 @@ export async function finishWorkout(
   return response.data;
 }
 
+export async function discardWorkout(workoutId: string): Promise<void> {
+  await api.delete(`/workouts/${workoutId}`);
+}
+
 export async function startBlankWorkout(): Promise<WorkoutResponse> {
   const response = await api.post<WorkoutResponse>('/workouts');
   return response.data;

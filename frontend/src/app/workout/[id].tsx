@@ -46,6 +46,7 @@ import {
   deleteWorkoutSet,
   deleteWorkoutExercise,
   getPreviousPerformance,
+  discardWorkout,
   finishWorkout,
   updateWorkoutExerciseRestTimer,
 } from '@/api/workout.api';
@@ -1237,6 +1238,36 @@ export default function ActiveWorkoutScreen() {
     ]);
   }
 
+  function handleDiscardWorkout() {
+  if (!workout || workout.workout.status !== 'IN_PROGRESS') return;
+
+  Alert.alert(
+    'Discard workout?',
+    'This will permanently delete this workout and all its exercises and sets. This action cannot be undone.',
+    [
+      { text: 'Keep workout', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setBusy(true);
+            await discardWorkout(id);
+            router.replace('/(tabs)');
+          } catch (error: any) {
+            Alert.alert(
+              'Unable to discard workout',
+              error?.response?.data?.error || 'Please try again.',
+            );
+          } finally {
+            setBusy(false);
+          }
+        },
+      },
+    ],
+  );
+}
+
    const exerciseById = useMemo(
     () => new Map(exercises.map((exercise) => [exercise.id, exercise])),
     [exercises],
@@ -1692,6 +1723,16 @@ export default function ActiveWorkoutScreen() {
             </Pressable>
           </View>
         )}
+
+        {!isCompleted && (
+  <Pressable
+    style={styles.discardWorkoutButton}
+    onPress={handleDiscardWorkout}
+    disabled={busy}
+  >
+    <Text style={styles.discardWorkoutText}>Discard Workout</Text>
+  </Pressable>
+)}
       </ScrollView>
 
       {/* Hevy Docked Floating Rest Timer Bar */}
@@ -2876,5 +2917,19 @@ muscleHeatmapLabel: {
   fontSize: 9,
   fontWeight: '700',
   marginTop: 3,
+},
+discardWorkoutButton: {
+  marginTop: 12,
+  paddingVertical: 15,
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: '#7F3030',
+  alignItems: 'center',
+},
+
+discardWorkoutText: {
+  color: '#FF6B6B',
+  fontSize: 14,
+  fontWeight: '600',
 },
 });

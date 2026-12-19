@@ -1,4 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
+
+import { colors } from '@/theme/colors';
+
 import {
   ActivityIndicator,
   Alert,
@@ -41,7 +44,7 @@ const C = {
   background: '#101010',
   surface: '#1B1B1B',
   elevated: '#242424',
-  primary: '#579BFF',
+  primary: '#F8CB46',
   primaryMuted: 'rgba(108, 92, 231, 0.25)',
   text: '#FFFFFF',
   secondary: '#929292',
@@ -482,7 +485,7 @@ setModalVisible(false);
         onPress={() => handleStartRoutine(item)}
       >
         {startingId === item.id ? (
-          <ActivityIndicator size="small" color="#FFFFFF" />
+          <ActivityIndicator size="small" color={colors.onPrimary} />
         ) : (
           <Text style={styles.startRoutineText}>Start Routine</Text>
         )}
@@ -494,7 +497,7 @@ setModalVisible(false);
   if (loading) {
     return (
       <SafeAreaView style={styles.loadingContainer} edges={['top']}>
-        <ActivityIndicator color={C.primary} size="large" />
+        <ActivityIndicator color={colors.primary} size="large" />
       </SafeAreaView>
     );
   }
@@ -505,9 +508,6 @@ setModalVisible(false);
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Workout</Text>
         <View style={styles.headerRight}>
-          <View style={styles.proBadge}>
-            <Text style={styles.proText}>FITSTUD</Text>
-          </View>
         </View>
       </View>
 
@@ -556,7 +556,7 @@ setModalVisible(false);
               setRefreshing(true);
               loadData();
             }}
-            tintColor={C.primary}
+            tintColor={colors.primary}
           />
         }
         ListHeaderComponent={
@@ -568,7 +568,7 @@ setModalVisible(false);
               disabled={starting}
             >
               {starting ? (
-                <ActivityIndicator color={C.text} />
+                <ActivityIndicator color={colors.text} />
               ) : (
                 <>
                   <Text style={styles.plusIcon}>＋</Text>
@@ -689,7 +689,7 @@ setModalVisible(false);
                   value={search}
                   onChangeText={setSearch}
                   placeholder="Search routines"
-                  placeholderTextColor={C.muted}
+                  placeholderTextColor={colors.textMuted}
                   style={styles.searchInput}
                   autoCapitalize="none"
                 />
@@ -751,7 +751,7 @@ setModalVisible(false);
               value={routineName}
               onChangeText={setRoutineName}
               placeholder="e.g. Push Day"
-              placeholderTextColor={C.muted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
               maxLength={100}
             />
@@ -761,7 +761,7 @@ setModalVisible(false);
               value={description}
               onChangeText={setDescription}
               placeholder="Describe your training routine..."
-              placeholderTextColor={C.muted}
+              placeholderTextColor={colors.textMuted}
               style={[styles.input, styles.descriptionInput]}
               multiline
               maxLength={500}
@@ -773,7 +773,7 @@ setModalVisible(false);
               onPress={handleCreate}
             >
               {creating ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <Text style={styles.createButtonText}>CREATE ROUTINE</Text>
               )}
@@ -805,7 +805,7 @@ setModalVisible(false);
               value={folderName}
               onChangeText={setFolderName}
               placeholder="e.g. Push Pull Legs"
-              placeholderTextColor={C.muted}
+              placeholderTextColor={colors.textMuted}
               style={styles.input}
               maxLength={100}
               autoFocus
@@ -817,7 +817,7 @@ setModalVisible(false);
               onPress={handleSaveFolder}
             >
               {savingFolder ? (
-                <ActivityIndicator color="#FFFFFF" />
+                <ActivityIndicator color={colors.onPrimary} />
               ) : (
                 <Text style={styles.createButtonText}>
                   {editingFolder ? 'SAVE CHANGES' : 'CREATE FOLDER'}
@@ -835,18 +835,18 @@ const styles = StyleSheet.create({
   // Layout
   container: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
   },
   loadingContainer: {
     flex: 1,
-    backgroundColor: C.background,
+    backgroundColor: colors.background,
     alignItems: 'center',
     justifyContent: 'center',
   },
   listContent: {
     paddingHorizontal: 16,
-    paddingTop: 17,
-    paddingBottom: 35,
+    paddingTop: 16,
+    paddingBottom: 36,
   },
   disabled: {
     opacity: 0.55,
@@ -854,99 +854,103 @@ const styles = StyleSheet.create({
 
   // Header & tabs
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 14,
-    paddingBottom: 17,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
   headerTitle: {
-    color: C.text,
-    fontSize: 28,
-    fontWeight: '900',
+    color: colors.text,
+    fontSize: 24,
+    fontWeight: '700',
   },
   headerRight: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   proBadge: {
-    backgroundColor: '#E8C547',
+    backgroundColor: colors.surfacePrimary,
+    borderWidth: 1,
+    borderColor: colors.primary,
     borderRadius: 6,
     paddingHorizontal: 9,
-    paddingVertical: 5,
+    paddingVertical: 4,
   },
   proText: {
-    color: '#101010',
+    color: colors.primary,
     fontSize: 11,
-    fontWeight: '900',
-    letterSpacing: 1,
+    fontWeight: '700',
+    letterSpacing: 0.8,
   },
   sectionTabs: {
     flexDirection: 'row',
     borderBottomWidth: 1,
-    borderBottomColor: C.border,
-    paddingHorizontal: 20,
+    borderBottomColor: colors.borderSubtle,
+    paddingHorizontal: 18,
   },
   activeTab: {
-    paddingHorizontal: 14,
-    paddingBottom: 12,
+    paddingHorizontal: 12,
+    paddingBottom: 11,
     borderBottomWidth: 2,
-    borderBottomColor: C.primary,
-    marginRight: 24,
+    borderBottomColor: colors.primary,
+    marginRight: 22,
   },
   activeTabText: {
-    color: C.text,
+    color: colors.text,
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '600',
   },
   inactiveTab: {
     paddingHorizontal: 8,
-    paddingBottom: 12,
+    paddingBottom: 11,
     marginRight: 20,
   },
   inactiveTabText: {
-    color: C.secondary,
+    color: colors.textSecondary,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
   },
 
   // Empty workout & ongoing
   emptyWorkoutButton: {
-    height: 52,
-    backgroundColor: C.surface,
+    height: 50,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
     borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
-    marginBottom: 25,
+    marginBottom: 22,
   },
   plusIcon: {
-    color: C.text,
-    fontSize: 24,
-    marginRight: 12,
+    color: colors.primary,
+    fontSize: 22,
+    marginRight: 10,
   },
   emptyWorkoutText: {
-    color: C.text,
+    color: colors.text,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   ongoingSection: {
-    marginBottom: 25,
+    marginBottom: 22,
   },
   sectionHeading: {
-    color: C.text,
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 1,
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+    letterSpacing: 0.3,
   },
   ongoingCard: {
-    backgroundColor: C.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: C.primaryMuted,
-    borderRadius: 11,
-    padding: 15,
-    marginTop: 12,
+    borderColor: colors.primaryMuted,
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 10,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -960,23 +964,23 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: '#48C78E',
+    backgroundColor: colors.success,
     marginRight: 11,
   },
   ongoingTitle: {
-    color: C.text,
+    color: colors.text,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   ongoingSubtitle: {
-    color: C.secondary,
+    color: colors.textSecondary,
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 3,
   },
   resumeText: {
-    color: C.primary,
+    color: colors.primary,
     fontSize: 12,
-    fontWeight: '900',
+    fontWeight: '700',
     marginLeft: 8,
   },
 
@@ -988,9 +992,9 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   routineCount: {
-    color: C.secondary,
+    color: colors.textSecondary,
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 3,
   },
   headingActions: {
     flexDirection: 'row',
@@ -998,188 +1002,194 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   folderButton: {
-    height: 38,
-    backgroundColor: C.surface,
+    height: 36,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
     borderRadius: 9,
     paddingHorizontal: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
   folderButtonText: {
-    color: C.text,
+    color: colors.text,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   addButton: {
-    width: 38,
-    height: 38,
-    backgroundColor: C.primary,
+    width: 36,
+    height: 36,
+    backgroundColor: colors.primary,
     borderRadius: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
   addButtonText: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '700',
+    color: colors.onPrimary,
+    fontSize: 21,
+    fontWeight: '600',
   },
   folderList: {
     paddingBottom: 14,
-    gap: 9,
+    gap: 8,
   },
   folderChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: C.surface,
+    backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.borderSubtle,
     borderRadius: 9,
     paddingHorizontal: 13,
-    paddingVertical: 9,
-    gap: 8,
+    paddingVertical: 8,
+    gap: 7,
   },
   folderChipActive: {
-    backgroundColor: 'rgba(87, 155, 255, 0.16)',
-    borderColor: C.primary,
+    backgroundColor: colors.surfacePrimary,
+    borderColor: colors.primary,
   },
   folderChipText: {
-    color: C.secondary,
+    color: colors.textSecondary,
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '500',
   },
   folderChipTextActive: {
-    color: C.primary,
+    color: colors.primary,
+    fontWeight: '600',
   },
   folderChipCount: {
-    color: C.muted,
+    color: colors.textMuted,
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
   },
 
   // Search
   searchBox: {
-    height: 45,
-    backgroundColor: C.surface,
-    borderRadius: 9,
+    height: 44,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
     marginBottom: 14,
   },
   searchIcon: {
-    color: C.secondary,
-    fontSize: 23,
+    color: colors.textSecondary,
+    fontSize: 21,
     marginRight: 8,
   },
   searchInput: {
     flex: 1,
-    color: C.text,
+    color: colors.text,
     fontSize: 15,
-    paddingVertical: 8,
+    paddingVertical: 0,
   },
 
   // Routine cards
-routineCard: {
-  backgroundColor: C.surface,
-  borderRadius: 12,
-  padding: 16,
-  marginBottom: 12,
-},
-routineHeader: {
-  flexDirection: 'row',
-  alignItems: 'center',
-  justifyContent: 'space-between',
-},
-routineName: {
-  flex: 1,
-  color: C.text,
-  fontSize: 17,
-  fontWeight: '700',
-  marginRight: 12,
-},
-moreButton: {
-  paddingHorizontal: 4,
-  paddingVertical: 2,
-},
-moreText: {
-  color: C.secondary,
-  fontSize: 16,
-  fontWeight: '700',
-},
-routineExercises: {
-  color: C.secondary,
-  fontSize: 14,
-  lineHeight: 20,
-  marginTop: 6,
-},
-routineDescription: {
-  color: C.text,
-  fontSize: 14,
-  lineHeight: 20,
-  marginTop: 6,
-},
-startRoutineButton: {
-  backgroundColor: '#0788F9',
-  borderRadius: 8,
-  paddingVertical: 11,
-  alignItems: 'center',
-  marginTop: 14,
-},
-startRoutineText: {
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: '700',
-},
+  routineCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 12,
+    padding: 16,
+    marginBottom: 12,
+  },
+  routineHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  routineName: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '600',
+    marginRight: 12,
+  },
+  moreButton: {
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  moreText: {
+    color: colors.textSecondary,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  routineDescription: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 6,
+  },
+  routineExercises: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  startRoutineButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 9,
+    paddingVertical: 11,
+    alignItems: 'center',
+    marginTop: 14,
+  },
+  startRoutineText: {
+    color: colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
 
   // Empty & footer states
   emptyState: {
     alignItems: 'center',
-    paddingHorizontal: 25,
-    paddingVertical: 55,
+    paddingHorizontal: 24,
+    paddingVertical: 50,
   },
   emptyStateIcon: {
-    color: C.primary,
-    fontSize: 45,
-    marginBottom: 15,
+    color: colors.primary,
+    fontSize: 42,
+    marginBottom: 14,
   },
   emptyStateTitle: {
-    color: C.text,
-    fontSize: 20,
-    fontWeight: '800',
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '600',
   },
   emptyStateDescription: {
-    color: C.secondary,
+    color: colors.textSecondary,
     fontSize: 14,
     textAlign: 'center',
-    lineHeight: 21,
-    marginTop: 9,
+    lineHeight: 20,
+    marginTop: 8,
   },
   createFirstButton: {
-    backgroundColor: C.primary,
+    backgroundColor: colors.primary,
     borderRadius: 9,
     paddingHorizontal: 20,
-    paddingVertical: 13,
+    paddingVertical: 12,
     marginTop: 20,
   },
   createFirstText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '900',
+    color: colors.onPrimary,
+    fontSize: 14,
+    fontWeight: '600',
   },
   noSearchResults: {
-    color: C.secondary,
+    color: colors.textSecondary,
     textAlign: 'center',
     paddingVertical: 35,
-    fontSize: 15,
+    fontSize: 14,
   },
   footerText: {
-    color: C.muted,
+    color: colors.textMuted,
     textAlign: 'center',
     fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
+    fontWeight: '600',
+    letterSpacing: 1,
     marginTop: 20,
     marginBottom: 10,
   },
@@ -1187,65 +1197,64 @@ startRoutineText: {
   // Modals
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: 'rgba(0,0,0,0.72)',
     justifyContent: 'flex-end',
   },
   modalContent: {
-    backgroundColor: C.surface,
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 22,
     borderTopRightRadius: 22,
-    padding: 22,
-    paddingBottom: 35,
+    padding: 20,
+    paddingBottom: 34,
   },
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 18,
   },
   modalTitle: {
-    color: C.text,
-    fontSize: 22,
-    fontWeight: '900',
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '600',
   },
   closeButton: {
-    color: C.secondary,
-    fontSize: 22,
-    padding: 5,
+    color: colors.textSecondary,
+    fontSize: 20,
+    padding: 4,
   },
   inputLabel: {
-    color: C.secondary,
-    fontSize: 12,
-    fontWeight: '900',
-    letterSpacing: 1,
-    marginTop: 13,
-    marginBottom: 9,
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    marginTop: 12,
+    marginBottom: 8,
   },
   input: {
-    backgroundColor: C.elevated,
+    backgroundColor: colors.surfaceElevated,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: colors.border,
     borderRadius: 10,
-    color: C.text,
-    fontSize: 16,
-    paddingHorizontal: 13,
-    paddingVertical: 13,
+    color: colors.text,
+    fontSize: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
   },
   descriptionInput: {
     minHeight: 85,
     textAlignVertical: 'top',
   },
   createButton: {
-    backgroundColor: C.primary,
+    backgroundColor: colors.primary,
     borderRadius: 10,
-    paddingVertical: 15,
+    paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 23,
+    marginTop: 22,
   },
   createButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '900',
-    letterSpacing: 0.8,
+    color: colors.onPrimary,
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

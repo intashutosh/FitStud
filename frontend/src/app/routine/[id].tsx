@@ -41,7 +41,7 @@ const COLORS = {
   background: '#101010',
   surface: '#1B1B1B',
   elevated: '#242424',
-  primary: '#579BFF',
+  primary: '#F8CB46',
   text: '#FFFFFF',
   secondary: '#929292',
   muted: '#666666',
@@ -1114,7 +1114,7 @@ routineNoteSaveText: {
     paddingVertical: 16,
   },
   startWorkoutText: {
-    color: '#FFFFFF',
+    color: '#0B0B0D',
     fontSize: 15,
     fontWeight: '800',
   },

@@ -57,15 +57,17 @@ import {
 } from '@/types/workout';
 import { ExerciseResponse, ExerciseNote } from '@/types/exercise';
 
-const HEVY_BLUE = '#1D84FF';
-const DONE_GREEN = '#34C759';
-const DONE_ROW = 'rgba(52, 199, 89, 0.14)';
-const WARMUP_AMBER = '#F5A623';
+const BRAND_GOLD = '#F8CB46';
+const BRAND_ON_GOLD = '#0B0B0D';
+const BRAND_GOLD_SOFT = 'rgba(248, 203, 70, 0.14)';
+const DONE_GREEN = '#3FC24B';
+const DONE_ROW = '#2B4220';
+const WARMUP_AMBER = '#FF8A00'; // nudged toward orange so it stays distinct from gold
 const FAILURE_RED = '#FF5C5C';
 const DROP_BLUE = '#3B9EFF';
-const BORDER_SUBTLE = '#1F2630';
-const SURFACE_SHEET = '#141921';
-const SURFACE_CONTROL = '#1C222C';
+const BORDER_SUBTLE = '#1C1F24';
+const SURFACE_SHEET = '#161618';
+const SURFACE_CONTROL = '#1E2024';
 
 type SetValues = Record<string, { weight: string; reps: string }>;
 
@@ -285,7 +287,7 @@ function ClockIcon({ color = '#FFFFFF', size = 20 }: { color?: string; size?: nu
   );
 }
 
-function TimerSmallIcon({ color = HEVY_BLUE, size = 14 }: { color?: string; size?: number }) {
+function TimerSmallIcon({ color = BRAND_GOLD, size = 14 }: { color?: string; size?: number }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
       <Circle cx="12" cy="13" r="8" stroke={color} strokeWidth="2.2" />
@@ -1285,7 +1287,7 @@ export default function ActiveWorkoutScreen() {
   if (loading || !workout) {
     return (
       <View style={styles.loading}>
-        <ActivityIndicator size="large" color={HEVY_BLUE} />
+        <ActivityIndicator size="large" color={BRAND_GOLD} />
       </View>
     );
   }
@@ -1332,7 +1334,7 @@ export default function ActiveWorkoutScreen() {
               onPress={openClockModal}
               hitSlop={8}
             >
-              <ClockIcon color={clockRunning ? HEVY_BLUE : '#D5DCE6'} size={20} />
+              <ClockIcon color={clockRunning ? BRAND_GOLD : '#D5DCE6'} size={28} />
               {clockRunning && <View style={styles.clockRunningDot} />}
             </Pressable>
           )}
@@ -1378,7 +1380,7 @@ export default function ActiveWorkoutScreen() {
           onPress={() => setShowMuscleDistribution(true)}
           hitSlop={8}
         >
-          <View pointerEvents="none">
+          <View pointerEvents="none" style={{width: 44, height:44}}>
             <MuscleHeatmap
               muscles={workoutMuscles}
               gender="male"
@@ -1698,47 +1700,30 @@ export default function ActiveWorkoutScreen() {
 
       {/* Hevy Docked Floating Rest Timer Bar */}
       {restEndTime !== null && (
-        
-        <View style={[styles.restDock, { bottom: Math.max(14, insets.bottom + 8) }]}>
-          <View style={styles.restProgressTrack}>
-            <View
-              style={[
-                styles.restProgressFill,
-                { width: `${restProgress * 100}%` },
-              ]}
-            />
-          </View>
+  <View style={[styles.restDock, { paddingBottom: Math.max(10, insets.bottom) }]}>
+    <View style={styles.restProgressTrack}>
+      <View style={[styles.restProgressFill, { width: `${restProgress * 100}%` }]} />
+    </View>
 
-          <View style={styles.restDockContent}>
-            <Pressable
-              style={styles.restAdjustPill}
-              onPress={() => adjustRestTimer(-15)}
-            >
-              <Text style={styles.restAdjustText}>-15</Text>
-            </Pressable>
+    <View style={styles.restDockContent}>
+      <Pressable style={styles.restAdjustPill} onPress={() => adjustRestTimer(-15)}>
+        <Text style={styles.restAdjustText}>-15</Text>
+      </Pressable>
 
-            <View style={styles.restCenter}>
-              <Text style={styles.restCountdown}>{formatTime(restRemaining)}</Text>
-              {!!restExerciseName && (
-                <Text style={styles.restSubtitle} numberOfLines={1}>
-                  {restExerciseName}
-                </Text>
-              )}
-            </View>
+      <View style={styles.restCenter}>
+        <Text style={styles.restCountdown}>{formatTime(restRemaining)}</Text>
+      </View>
 
-            <Pressable
-              style={styles.restAdjustPill}
-              onPress={() => adjustRestTimer(15)}
-            >
-              <Text style={styles.restAdjustText}>+15</Text>
-            </Pressable>
+      <Pressable style={styles.restAdjustPill} onPress={() => adjustRestTimer(15)}>
+        <Text style={styles.restAdjustText}>+15</Text>
+      </Pressable>
 
-            <Pressable style={styles.restSkipButton} onPress={skipRestTimer}>
-              <Text style={styles.restSkipText}>Skip</Text>
-            </Pressable>
-          </View>
-        </View>
-      )}
+      <Pressable style={styles.restSkipButton} onPress={skipRestTimer}>
+        <Text style={styles.restSkipText}>Skip</Text>
+      </Pressable>
+    </View>
+  </View>
+)}
 
       {/* Exercise Options Bottom Sheet (⋮) */}
       <Modal
@@ -1922,7 +1907,7 @@ export default function ActiveWorkoutScreen() {
               onPress={handleSaveRestTimer}
             >
               {savingRestTimer ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
+                <ActivityIndicator color={BRAND_ON_GOLD} size="small" />
               ) : (
                 <Text style={styles.noteSaveText}>Save Rest Timer</Text>
               )}
@@ -2044,7 +2029,7 @@ export default function ActiveWorkoutScreen() {
                     cx="108"
                     cy="108"
                     r={timerRadius}
-                    stroke="#2A3342"
+                    stroke={BRAND_GOLD}
                     strokeWidth="6"
                     fill="none"
                   />
@@ -2052,7 +2037,7 @@ export default function ActiveWorkoutScreen() {
                     cx="108"
                     cy="108"
                     r={timerRadius}
-                    stroke={HEVY_BLUE}
+                    stroke={BRAND_GOLD}
                     strokeWidth="6"
                     fill="none"
                     strokeDasharray={`${timerCircumference}`}
@@ -2104,9 +2089,10 @@ export default function ActiveWorkoutScreen() {
                   ]}
                   onPress={clockRunning ? cancelClockTimer : startClock}
                 >
-                  <Text style={styles.clockStartText}>
-                    {clockRunning ? 'Cancel' : 'Start'}
-                  </Text>
+                  {/* In TIMER mode */}
+<Text style={[styles.clockStartText, clockRunning && styles.clockCancelText]}>
+  {clockRunning ? 'Cancel' : 'Start'}
+</Text>
                 </Pressable>
               ) : (
                 <>
@@ -2126,9 +2112,9 @@ export default function ActiveWorkoutScreen() {
                     ]}
                     onPress={clockRunning ? stopClockStopwatch : startClock}
                   >
-                    <Text style={styles.clockStartText}>
-                      {clockRunning ? 'Stop' : 'Start'}
-                    </Text>
+                    <Text style={[styles.clockStartText, clockRunning && styles.clockCancelText]}>
+  {clockRunning ? 'Stop' : 'Start'}
+</Text>
                   </Pressable>
                 </>
               )}
@@ -2200,7 +2186,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     borderBottomWidth: 1,
     borderBottomColor: BORDER_SUBTLE,
-    backgroundColor: colors.background,
+    backgroundColor: '#121212',
   },
   topLeft: {
     flex: 1,
@@ -2215,28 +2201,24 @@ const styles = StyleSheet.create({
     lineHeight: 24,
     marginTop: -4,
   },
-  topTitle: {
-    color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
+  topTitle: { color: colors.text, fontSize: 17, fontWeight: '400' },
   topRight: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
   clockIconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 9,
-    backgroundColor: SURFACE_CONTROL,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  width: 36,
+  height: 36,
+  borderRadius: 9,
+  backgroundColor: 'transparent', // removes the dark square behind the clock
+  alignItems: 'center',
+  justifyContent: 'center',
+},
   clockIconButtonActive: {
     borderWidth: 1,
-    borderColor: HEVY_BLUE,
-    backgroundColor: 'rgba(29, 132, 255, 0.14)',
+    borderColor: BRAND_GOLD,
+    backgroundColor: BRAND_GOLD_SOFT,
   },
   clockRunningDot: {
     position: 'absolute',
@@ -2245,10 +2227,10 @@ const styles = StyleSheet.create({
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: HEVY_BLUE,
+    backgroundColor: BRAND_GOLD,
   },
   finishButton: {
-    backgroundColor: HEVY_BLUE,
+    backgroundColor: BRAND_GOLD,
     height: 36,
     paddingHorizontal: 16,
     borderRadius: 9,
@@ -2256,9 +2238,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   finishText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
+    color: BRAND_ON_GOLD,
+    fontSize: 15,
+    fontWeight: '600',
   },
   readOnlyBadge: {
     backgroundColor: 'rgba(52, 199, 89, 0.16)',
@@ -2274,23 +2256,11 @@ const styles = StyleSheet.create({
 
   // Sticky 3-Column Metrics Strip
 
-  statItem: {
-    flex: 1,
-  },
-  statLabel: {
-    color: colors.textSecondary,
-    fontSize: 12,
-    fontWeight: '500',
-    marginBottom: 2,
-  },
-  statValue: {
-    color: colors.text,
-    fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
+  statLabel:  { color: colors.textSecondary, fontSize: 12, fontWeight: '400', marginBottom: 2 },
+statValue: { color: colors.text, fontSize: 16, fontWeight: '400', fontVariant: ['tabular-nums'] },
+
   statValueBlue: {
-    color: HEVY_BLUE,
+    color: BRAND_GOLD,
   },
 
   scroll: {
@@ -2348,11 +2318,7 @@ const styles = StyleSheet.create({
     marginLeft: 12,
     marginRight: 8,
   },
-  exerciseName: {
-    color: HEVY_BLUE,
-    fontSize: 17,
-    fontWeight: '700',
-  },
+  exerciseName: { color: BRAND_GOLD, fontSize: 17, fontWeight: '500' },
   moreButton: {
     paddingHorizontal: 8,
     paddingVertical: 4,
@@ -2371,19 +2337,15 @@ const styles = StyleSheet.create({
     marginBottom: 10,
   },
   pill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: SURFACE_CONTROL,
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  pillText: {
-    color: '#E5EAF2',
-    fontSize: 13,
-    fontWeight: '600',
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: 6,
+  backgroundColor: SURFACE_CONTROL,
+  borderRadius: 8,
+  paddingHorizontal: 12,
+  paddingVertical: 9,
+},
+  pillText: { color: '#FFFFFF', fontSize: 15, fontWeight: '400' },
 
   // Inline note rows
   noteLine: {
@@ -2482,7 +2444,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   noteSaveButton: {
-    backgroundColor: HEVY_BLUE,
+    backgroundColor: BRAND_GOLD,
     borderRadius: 8,
     minWidth: 76,
     paddingHorizontal: 14,
@@ -2490,7 +2452,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   noteSaveText: {
-    color: '#FFFFFF',
+    color: BRAND_ON_GOLD,
     fontSize: 12,
     fontWeight: '700',
   },
@@ -2508,71 +2470,59 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
     gap: 6,
   },
-  column: {
-    color: colors.textSecondary,
-    textAlign: 'center',
-    fontSize: 11,
-    fontWeight: '600',
-    letterSpacing: 0.4,
-  },
+  column:       { color: colors.textSecondary, textAlign: 'center', fontSize: 12, fontWeight: '500', letterSpacing: 0.3 },
   setRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    gap: 6,
-  },
-  setRowAlt: {
-    backgroundColor: 'rgba(255, 255, 255, 0.02)',
-  },
-  completedRow: {
-    backgroundColor: DONE_ROW,
-  },
-  setNumber: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 34,
-  },
-  setNumberText: {
-    fontWeight: '800',
-    fontSize: 14,
-  },
-  previousText: {
-    color: colors.textSecondary,
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingHorizontal: 14,
+  paddingVertical: 5,
+  gap: 6,
+},
+  setRowAlt: { backgroundColor: 'transparent' },
+  completedRow: { backgroundColor: DONE_ROW },
+  setNumber: { alignItems: 'center', justifyContent: 'center', height: 38 },
+  setNumberText:{ fontWeight: '600', fontSize: 15 },
+  previousText: { color: colors.textSecondary, fontSize: 14, fontWeight: '400', fontVariant: ['tabular-nums'] },
   setInput: {
-    height: 34,
-    backgroundColor: SURFACE_CONTROL,
-    borderRadius: 7,
-    color: colors.text,
-    textAlign: 'center',
-    fontSize: 15,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-    paddingHorizontal: 4,
+  height: 38,
+  backgroundColor: '#0A0A0A',
+  borderWidth: 1,
+  borderColor: '#2C2C2E',
+  borderRadius: 7,
+  color: colors.text,
+  textAlign: 'center',
+  textAlignVertical: 'center',
+  includeFontPadding: false,
+  fontSize: 15,
+  fontWeight: '400',
+  fontVariant: ['tabular-nums'],
+  paddingVertical: 0,
+  paddingHorizontal: 4,
+},
+
+clockCancelText: {
+    color: '#FFFFFF',
   },
   completedInput: {
-    backgroundColor: 'transparent',
-    color: colors.text,
-  },
+  backgroundColor: 'transparent',
+  borderColor: 'transparent',
+  color: colors.text,
+},
   checkButton: {
-    width: 30,
-    height: 28,
-    borderRadius: 7,
-    backgroundColor: '#252C37',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  width: 32,
+  height: 32,
+  borderRadius: 7,
+  backgroundColor: '#0A0A0A',
+  borderWidth: 1,
+  borderColor: '#2C2C2E',
+  justifyContent: 'center',
+  alignItems: 'center',
+},
   checkedButton: {
-    backgroundColor: DONE_GREEN,
-  },
-  checkText: {
-    color: '#6C7686',
-    fontWeight: '800',
-    fontSize: 15,
-  },
+  backgroundColor: DONE_GREEN,
+  borderColor: DONE_GREEN,
+},
+  checkText: { color: '#8E8E93', fontWeight: '500', fontSize: 15 },
   checkedText: {
     color: '#FFFFFF',
   },
@@ -2582,103 +2532,65 @@ const styles = StyleSheet.create({
     marginTop: 10,
   },
   addSetButton: {
-    backgroundColor: SURFACE_CONTROL,
-    borderRadius: 9,
-    paddingVertical: 11,
-    alignItems: 'center',
-  },
-  addSetText: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  backgroundColor: SURFACE_CONTROL,
+  borderRadius: 8,
+  paddingVertical: 12,
+  alignItems: 'center',
+},
+  addSetText:   { color: colors.text, fontSize: 15, fontWeight: '500' },
 
   bottomActions: {
     paddingHorizontal: 16,
     marginTop: 4,
   },
   addExerciseButton: {
-    backgroundColor: HEVY_BLUE,
+    backgroundColor: BRAND_GOLD,
     borderRadius: 10,
     paddingVertical: 14,
     alignItems: 'center',
   },
-  addExerciseText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
+  addExerciseText: { color: BRAND_ON_GOLD, fontSize: 16, fontWeight: '500' },
 
   // Floating Bottom Rest Timer Dock
   restDock: {
-    position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 14,
-    backgroundColor: '#161C25',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#252E3C',
-    overflow: 'hidden',
-    elevation: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.45,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  restProgressTrack: {
-    height: 3,
-    backgroundColor: '#232B38',
-    width: '100%',
-  },
-  restProgressFill: {
-    height: 3,
-    backgroundColor: HEVY_BLUE,
-  },
-  restDockContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
-  },
-  restAdjustPill: {
-    backgroundColor: '#242D3B',
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    borderRadius: 8,
-  },
-  restAdjustText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
-  restCenter: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  restCountdown: {
-    color: '#FFFFFF',
-    fontSize: 22,
-    fontWeight: '800',
-    fontVariant: ['tabular-nums'],
-  },
-  restSubtitle: {
-    color: colors.textSecondary,
-    fontSize: 11,
-    marginTop: 1,
-  },
-  restSkipButton: {
-    backgroundColor: HEVY_BLUE,
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 8,
-  },
-  restSkipText: {
-    color: '#FFFFFF',
-    fontSize: 13,
-    fontWeight: '700',
-  },
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+  backgroundColor: '#161616',
+  borderTopWidth: 1,
+  borderTopColor: BORDER_SUBTLE,
+},
+restProgressTrack: { height: 2.5, backgroundColor: '#2A2A2C', width: '100%' },
+restProgressFill: { height: 2.5, backgroundColor: BRAND_GOLD },
+restDockContent: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingHorizontal: 14,
+  paddingTop: 12,
+  paddingBottom: 6,
+  gap: 10,
+},
+restAdjustPill: {
+  backgroundColor: '#262628',
+  paddingHorizontal: 16,
+  paddingVertical: 10,
+  borderRadius: 8,
+},
+restAdjustText: { color: '#FFFFFF', fontSize: 14, fontWeight: '400' },
+restCountdown: {
+  color: '#FFFFFF',
+  fontSize: 22,
+  fontWeight: '400',
+  fontVariant: ['tabular-nums'],
+},
+restSkipButton: {
+  backgroundColor: BRAND_GOLD,
+  paddingHorizontal: 18,
+  paddingVertical: 10,
+  borderRadius: 8,
+},
+restSkipText: { color: BRAND_ON_GOLD, fontSize: 14, fontWeight: '400' },
 
   // Shared Bottom Sheet Styles
   sheetOverlay: {
@@ -2746,8 +2658,8 @@ const styles = StyleSheet.create({
   },
   selectedSetOption: {
     borderWidth: 1,
-    borderColor: HEVY_BLUE,
-    backgroundColor: 'rgba(29, 132, 255, 0.12)',
+    borderColor: BRAND_GOLD,
+    backgroundColor: BRAND_GOLD_SOFT,
   },
   setOptionLabel: {
     width: 30,
@@ -2761,7 +2673,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   optionCheck: {
-    color: HEVY_BLUE,
+    color: BRAND_GOLD,
     fontSize: 16,
     fontWeight: '800',
   },
@@ -2858,7 +2770,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   durationAdjust: {
-    color: HEVY_BLUE,
+    color: BRAND_GOLD,
     fontSize: 16,
     fontWeight: '700',
   },
@@ -2891,7 +2803,7 @@ const styles = StyleSheet.create({
   },
   clockStartButton: {
     flex: 2,
-    backgroundColor: HEVY_BLUE,
+    backgroundColor: BRAND_GOLD,
     paddingVertical: 15,
     borderRadius: 12,
     alignItems: 'center',
@@ -2900,7 +2812,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#2B3442',
   },
   clockStartText: {
-    color: '#FFFFFF',
+    color: BRAND_ON_GOLD,
     fontSize: 15,
     fontWeight: '700',
   },
@@ -2938,23 +2850,25 @@ muscleSheetContent: {
   paddingBottom: 20,
 },
 statsBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: BORDER_SUBTLE,
-    backgroundColor: colors.background,
-  },
-
-  muscleHeatmapButton: {
-    width: 60,
-    height: 46,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  paddingHorizontal: 16,
+  paddingVertical: 10,
+  borderBottomWidth: 1,
+  borderBottomColor: BORDER_SUBTLE,
+  backgroundColor: '#000000', // pure black like Hevy
+},
+statItem: {
+  alignItems: 'flex-start',
+},
+muscleHeatmapButton: {
+  width: 56,
+  height: 44,
+  alignItems: 'flex-end',   // pushes the figures to the right edge like Hevy
+  justifyContent: 'center',
+  overflow: 'hidden',
+},
 
 muscleHeatmapIcon: {
   color: '#579BFF',

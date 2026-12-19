@@ -1,4 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
+
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '@/theme/colors';
 import {
   ActivityIndicator,
   Alert,
@@ -45,6 +48,9 @@ export default function ExercisesScreen() {
     : workoutId;
 
     const [exercises, setExercises] = useState<ExerciseResponse[]>([]);
+    const isSelectionMode =
+  (mode === 'routine' && Boolean(resolvedRoutineId)) ||
+  (mode === 'workout' && Boolean(resolvedWorkoutId));
     const [search, setSearch] = useState('');
     const [loading, setLoading] = useState(true);
 
@@ -165,173 +171,217 @@ const handleAddExercise = async (exercise: ExerciseResponse) => {
     
 
     return (
-    <View style={styles.screen}>
+  <SafeAreaView style={styles.screen} edges={['top']}>
     <View style={styles.header}>
-        <Pressable onPress={() => router.back()}>
+      <Pressable onPress={() => router.back()} hitSlop={10}>
         <Text style={styles.backText}>← Back</Text>
-        </Pressable>
+      </Pressable>
 
-        <Text style={styles.title}>Exercise Library</Text>
-        <View style={{ width: 45 }} />
+      <Text style={styles.title}>Exercise Library</Text>
+      <View style={{ width: 52 }} />
     </View>
 
     <TextInput
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search exercises, muscles or equipment..."
-        placeholderTextColor="#777"
-        style={styles.searchInput}
-        autoCapitalize="none"
+      value={search}
+      onChangeText={setSearch}
+      placeholder="Search exercises, muscles or equipment..."
+      placeholderTextColor={colors.textMuted}
+      style={styles.searchInput}
+      autoCapitalize="none"
     />
 
     {loading ? (
-        <ActivityIndicator color="#579BFF" size="large" />
+      <View style={styles.loadingWrap}>
+        <ActivityIndicator color={colors.primary} size="large" />
+      </View>
     ) : (
-        <FlatList
+      <FlatList
         data={filteredExercises}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         renderItem={({ item }) => {
-  const isAdded = addedExerciseIds.has(item.id);
-  const isAdding = addingExerciseId === item.id;
+          const isAdded = addedExerciseIds.has(item.id);
+          const isAdding = addingExerciseId === item.id;
+          const primaryText = (item.primaryMuscles ?? [])
+            .map((muscle) => muscle.replace(/_/g, ' '))
+            .join(', ');
 
-  return (
-    <View style={styles.exerciseCard}>
-      <Pressable
-        style={styles.exerciseContent}
-        onPress={() =>
-          router.push({
-            pathname: '/exercise/[id]',
-            params: { id: item.id },
-          })
-        }
-      >
-        <ExerciseImage repdbId={item.repdbId} size={58} />
+          return (
+            <View style={styles.exerciseCard}>
+              <Pressable
+                style={styles.exerciseContent}
+                onPress={() =>
+                  router.push({
+                    pathname: '/exercise/[id]',
+                    params: { id: item.id },
+                  })
+                }
+              >
+                <ExerciseImage repdbId={item.repdbId} size={54} />
 
-        <View style={styles.exerciseInfo}>
-          <Text style={styles.exerciseName}>{item.name}</Text>
+                <View style={styles.exerciseInfo}>
+                  <Text style={styles.exerciseName} numberOfLines={2}>
+                    {item.name}
+                  </Text>
 
-          <Text style={styles.exerciseMeta}>
-            {[item.muscleGroup, item.equipment]
-              .filter(Boolean)
-              .join(' · ') || 'Exercise'}
-          </Text>
+                  <Text style={styles.exerciseMeta} numberOfLines={1}>
+                    {[item.muscleGroup, item.equipment]
+                      .filter(Boolean)
+                      .join(' · ') || 'Exercise'}
+                  </Text>
 
-          <Text style={styles.exerciseMeta}>
-            {(item.primaryMuscles ?? [])
-              .map((muscle) => muscle.replace(/_/g, ' '))
-              .join(', ')}
-          </Text>
-        </View>
-      </Pressable>
+                  {!!primaryText && (
+                    <Text style={styles.exerciseMuscles} numberOfLines={1}>
+                      {primaryText}
+                    </Text>
+                  )}
+                </View>
+              </Pressable>
 
-      <Pressable
-        style={[
-          styles.addButton,
-          isAdded && styles.addedButton,
-        ]}
-        disabled={isAdded || isAdding}
-        onPress={() => handleAddExercise(item)}
-      >
-        <Text style={styles.addButtonText}>
-          {isAdding ? '...' : isAdded ? 'ADDED' : '+ ADD'}
-        </Text>
-      </Pressable>
-    </View>
-  );
-}}
+              {isSelectionMode && (
+                <Pressable
+                  style={[
+                    styles.addButton,
+                    isAdded && styles.addedButton,
+                  ]}
+                  disabled={isAdded || isAdding}
+                  onPress={() => handleAddExercise(item)}
+                >
+                  {isAdding ? (
+                    <ActivityIndicator size="small" color={colors.onPrimary} />
+                  ) : (
+                    <Text
+                      style={[
+                        styles.addButtonText,
+                        isAdded && styles.addedButtonText,
+                      ]}
+                    >
+                      {isAdded ? '✓ Added' : '+ Add'}
+                    </Text>
+                  )}
+                </Pressable>
+              )}
+            </View>
+          );
+        }}
         ListEmptyComponent={
-            <Text style={styles.emptyText}>No exercises found.</Text>
+          <Text style={styles.emptyText}>No exercises found.</Text>
         }
-        />
+      />
     )}
-    </View>);
-}
-
+  </SafeAreaView>
+);}
+        
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#101010',
-    paddingTop: 50,
+    backgroundColor: colors.background,
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 18,
-    paddingVertical: 16,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
   },
-  exerciseContent: {
-  flex: 1,
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: 12,
-},
-
-addButton: {
-  backgroundColor: '#579BFF',
-  paddingHorizontal: 12,
-  paddingVertical: 8,
-  borderRadius: 8,
-},
-
-addedButton: {
-  backgroundColor: '#303030',
-},
-
-addButtonText: {
-  color: '#FFFFFF',
-  fontSize: 11,
-  fontWeight: '800',
-},
   backText: {
-    color: '#579BFF',
+    color: colors.primary,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '500',
   },
   title: {
-    color: '#FFFFFF',
-    fontSize: 19,
-    fontWeight: '800',
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '600',
   },
   searchInput: {
-    backgroundColor: '#1B1B1B',
-    color: '#FFFFFF',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    color: colors.text,
+    fontSize: 15,
     marginHorizontal: 16,
-    marginVertical: 12,
-    padding: 14,
+    marginTop: 12,
+    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 10,
+  },
+  loadingWrap: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   list: {
     paddingHorizontal: 16,
-    paddingBottom: 30,
+    paddingBottom: 32,
   },
   exerciseCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1B1B1B',
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
     padding: 12,
     borderRadius: 12,
     marginBottom: 10,
+    gap: 12,
+  },
+  exerciseContent: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
   },
   exerciseInfo: {
     flex: 1,
   },
   exerciseName: {
-    color: '#FFFFFF',
+    color: colors.text,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '600',
   },
   exerciseMeta: {
-    color: '#929292',
+    color: colors.textSecondary,
     fontSize: 12,
-    marginTop: 4,
+    marginTop: 3,
+  },
+  exerciseMuscles: {
+    color: colors.textMuted,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  addButton: {
+    backgroundColor: colors.primary,
+    minWidth: 74,
+    height: 34,
+    paddingHorizontal: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addedButton: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  addButtonText: {
+    color: colors.onPrimary,
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  addedButtonText: {
+    color: colors.textSecondary,
+    fontWeight: '500',
   },
   emptyText: {
-    color: '#929292',
+    color: colors.textSecondary,
     textAlign: 'center',
+    fontSize: 14,
     marginTop: 40,
   },
 });

@@ -1,26 +1,35 @@
 export const colors = {
-  background: '#101010',
-  surface: '#1B1B1B',
-  surfaceElevated: '#242424',
-  surfaceSubtle: '#292929',
-  surfaceTabBar: '#151515',
-  surfaceBlue: '#18283F',
+  // Pure OLED black + neutral charcoal surfaces
+  background: '#000000',
+  surface: '#161618',
+  surfaceElevated: '#1E1E20',
+  surfaceSubtle: '#262628',
+  surfaceTabBar: '#121212',
+  surfacePrimary: 'rgba(248, 203, 70, 0.14)',
+  surfaceBlue: '#2A2310', // kept so existing imports don't break; migrate to surfacePrimary
 
-  primary: '#579BFF',
-  primaryPressed: '#4286E8',
-  primaryMuted: '#315F9C',
+  // Blinkit Gold accent
+  primary: '#F8CB46',
+  primaryPressed: '#E0B432',
+  primaryMuted: '#7A641F',
+  onPrimary: '#0B0B0D', // use for text/icons placed on solid primary buttons
 
+  // Text
   text: '#FFFFFF',
-  textSecondary: '#929292',
-  textMuted: '#666666',
+  textSecondary: '#8E8E93',
+  textMuted: '#636366',
 
-  border: '#303030',
-  borderStrong: '#414141',
-  borderSubtle: '#292929',
-  success: '#48C78E',
-  warning: '#F0B45A',
-  danger: '#E47777',
+  // Borders
+  border: '#2C2C2E',
+  borderStrong: '#3A3A3C',
+  borderSubtle: '#1C1C1E',
+
+  // Semantic colors (tuned not to clash with gold)
+  success: '#3FC24B',
+  successSurface: '#2B4220',
+  warning: '#FF8A00', // shifted to true orange so it stays distinct from Blinkit Gold
+  danger: '#FF5C5C',
 
   white: '#FFFFFF',
-  black: '#101010',
+  black: '#000000',
 } as const;

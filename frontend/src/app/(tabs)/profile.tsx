@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { colors } from '@/theme/colors';
 import {
   ActivityIndicator,
   Alert,
@@ -30,9 +31,6 @@ interface UserProfile {
 }
 
 type Metric = 'DURATION' | 'VOLUME';
-
-const BLUE = '#579BFF';
-const MUTED = '#929292';
 
 export default function ProfileScreen() {
   const { signOut } = useAuth();
@@ -183,7 +181,7 @@ export default function ProfileScreen() {
   };
 
   if (loading) {
-    return <SafeAreaView style={styles.loading}><ActivityIndicator size="large" color={BLUE} /></SafeAreaView>;
+    return <SafeAreaView style={styles.loading}><ActivityIndicator size="large" color={colors.primary} /></SafeAreaView>;
   }
 
   if (!profile) {
@@ -201,7 +199,8 @@ export default function ProfileScreen() {
     <SafeAreaView style={styles.container} edges={['top']}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={BLUE} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]}
+    progressBackgroundColor={colors.surface}/>}
       >
         <View style={styles.topBar}>
           <Text style={styles.usernameTitle}>{profile.username}</Text>
@@ -341,7 +340,7 @@ export default function ProfileScreen() {
             <Text style={styles.inputLabel}>BIO</Text>
             <TextInput style={[styles.input, styles.bioInput]} value={editBio} onChangeText={setEditBio} placeholder="Tell people a little about yourself..." placeholderTextColor="#666" multiline maxLength={300} textAlignVertical="top" />
             <TouchableOpacity style={[styles.saveButton, saving && styles.disabledButton]} onPress={saveProfile} disabled={saving}>
-              {saving ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveButtonText}>SAVE CHANGES</Text>}
+              {saving ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={styles.saveButtonText}>SAVE CHANGES</Text>}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
@@ -358,75 +357,268 @@ function Shortcut({ icon, label, onPress }: { icon: string; label: string; onPre
     </TouchableOpacity>
   );
 }
-
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#000000' },
-  loading: { flex: 1, backgroundColor: '#101010', alignItems: 'center', justifyContent: 'center' },
-  errorText: { color: '#FFF' },
-  retryButton: { marginTop: 14, backgroundColor: BLUE, padding: 12, borderRadius: 8 },
-  retryText: { color: '#FFF', fontWeight: '800' },
-  topBar: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  usernameTitle: { color: '#FFF', fontSize: 20, fontWeight: '800' },
-  topActions: { flexDirection: 'row', gap: 15 },
-  iconButton: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  iconText: { color: '#FFF', fontSize: 23 },
-  identityRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 16, marginTop: 4 },
-  avatar: { width: 76, height: 76, borderRadius: 38, backgroundColor: '#009EAD', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#FFF', fontSize: 34, fontWeight: '500' },
+  container: { flex: 1, backgroundColor: colors.background },
+  loading: {
+    flex: 1,
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  errorText: { color: colors.text, fontSize: 15 },
+  retryButton: {
+    marginTop: 14,
+    backgroundColor: colors.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 11,
+    borderRadius: 9,
+  },
+  retryText: { color: colors.onPrimary, fontSize: 14, fontWeight: '600' },
+
+  // Top bar
+  topBar: {
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+  },
+  usernameTitle: { color: colors.text, fontSize: 19, fontWeight: '600' },
+  topActions: { flexDirection: 'row', gap: 14 },
+  iconButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  iconText: { color: colors.text, fontSize: 21 },
+
+  // Profile header
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    gap: 16,
+    marginTop: 16,
+  },
+  avatar: {
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    backgroundColor: colors.surfacePrimary,
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: { color: colors.primary, fontSize: 30, fontWeight: '600' },
   identityDetails: { flex: 1 },
-  displayName: { color: '#FFF', fontSize: 16, fontWeight: '800' },
-  bio: { color: '#AAA', fontSize: 12, marginTop: 5, lineHeight: 17 },
-  memberSince: { color: '#777', fontSize: 10, marginTop: 5 },
-  socialStats: { flexDirection: 'row', justifyContent: 'space-around', marginTop: 18, marginBottom: 18, paddingHorizontal: 18 },
+  displayName: { color: colors.text, fontSize: 17, fontWeight: '600' },
+  bio: { color: colors.textSecondary, fontSize: 13, marginTop: 4, lineHeight: 18 },
+  memberSince: { color: colors.textMuted, fontSize: 11, marginTop: 5 },
+
+  // Social stats
+  socialStats: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginTop: 18,
+    marginBottom: 18,
+    paddingHorizontal: 16,
+  },
   socialStat: { alignItems: 'center', minWidth: 75 },
-  socialValue: { color: '#FFF', fontSize: 16, fontWeight: '800' },
-  socialLabel: { color: MUTED, fontSize: 11, marginTop: 3 },
-  performanceCard: { marginHorizontal: 16, backgroundColor: '#080808', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#202020' },
-  performanceHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  weekDuration: { color: '#FFF', fontSize: 20, fontWeight: '800' },
-  weekCaption: { color: MUTED, fontSize: 11, marginTop: 3 },
-  periodText: { color: BLUE, fontSize: 11, fontWeight: '700' },
-  chart: { height: 150, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-around', marginTop: 20, borderBottomWidth: 1, borderBottomColor: '#292929', paddingHorizontal: 5 },
+  socialValue: {
+    color: colors.text,
+    fontSize: 17,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  socialLabel: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
+
+  // Performance chart card
+  performanceCard: {
+    marginHorizontal: 16,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  performanceHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  weekDuration: {
+    color: colors.text,
+    fontSize: 21,
+    fontWeight: '600',
+    fontVariant: ['tabular-nums'],
+  },
+  weekCaption: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  periodText: { color: colors.primary, fontSize: 13, fontWeight: '500' },
+  chart: {
+    height: 152,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'space-around',
+    marginTop: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingHorizontal: 4,
+  },
   chartColumn: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'flex-end' },
-  chartValue: { color: MUTED, fontSize: 8, height: 13 },
-  barTrack: { height: 112, width: '55%', justifyContent: 'flex-end', backgroundColor: '#101010', borderTopLeftRadius: 3, borderTopRightRadius: 3, overflow: 'hidden' },
-  bar: { width: '100%', backgroundColor: '#078DF0', borderTopLeftRadius: 3, borderTopRightRadius: 3 },
-  chartLabel: { color: '#888', fontSize: 9, marginTop: 7, marginBottom: 5 },
+  chartValue: {
+    color: colors.textSecondary,
+    fontSize: 10,
+    height: 15,
+    fontVariant: ['tabular-nums'],
+  },
+  barTrack: {
+    height: 108,
+    width: '54%',
+    justifyContent: 'flex-end',
+    backgroundColor: colors.surfaceElevated,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+    overflow: 'hidden',
+  },
+  bar: {
+    width: '100%',
+    backgroundColor: colors.primary,
+    borderTopLeftRadius: 4,
+    borderTopRightRadius: 4,
+  },
+  chartLabel: { color: colors.textSecondary, fontSize: 11, marginTop: 7, marginBottom: 6 },
   metricToggle: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  metricButton: { backgroundColor: '#242424', paddingHorizontal: 15, paddingVertical: 8, borderRadius: 18 },
-  metricButtonActive: { backgroundColor: '#078DF0' },
-  metricDisabled: { opacity: 0.55 },
-  metricText: { color: '#CCC', fontSize: 11, fontWeight: '700' },
-  metricTextActive: { color: '#FFF' },
-  chartFootnote: { color: '#666', fontSize: 9, marginTop: 10 },
-  section: { paddingHorizontal: 18, marginTop: 25 },
-  sectionHeading: { color: '#FFF', fontSize: 13, fontWeight: '800', marginBottom: 13 },
+  metricButton: {
+    backgroundColor: colors.surfaceElevated,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
+    borderRadius: 18,
+  },
+  metricButtonActive: { backgroundColor: colors.primary },
+  metricDisabled: { opacity: 0.45 },
+  metricText: { color: colors.textSecondary, fontSize: 13, fontWeight: '500' },
+  metricTextActive: { color: colors.onPrimary, fontWeight: '600' },
+  chartFootnote: { color: colors.textMuted, fontSize: 11, marginTop: 10 },
+
+  // Dashboard shortcuts
+  section: { paddingHorizontal: 16, marginTop: 24 },
+  sectionHeading: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    marginBottom: 12,
+  },
   shortcutGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  shortcut: { width: '48%', minHeight: 54, backgroundColor: '#202020', borderRadius: 10, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 13, gap: 11 },
-  shortcutIcon: { color: '#DADADA', fontSize: 20, width: 22, textAlign: 'center' },
-  shortcutLabel: { color: '#FFF', fontSize: 12, fontWeight: '700' },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  viewAll: { color: BLUE, fontSize: 10, fontWeight: '800', marginBottom: 13 },
-  workoutCard: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#090909', paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: '#222', gap: 11 },
-  workoutAvatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: '#009EAD', alignItems: 'center', justifyContent: 'center' },
-  workoutAvatarText: { color: '#FFF', fontSize: 17 },
+  shortcut: {
+    width: '48.4%',
+    minHeight: 54,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    gap: 11,
+  },
+  shortcutIcon: { color: colors.primary, fontSize: 19, width: 22, textAlign: 'center' },
+  shortcutLabel: { color: colors.text, fontSize: 14, fontWeight: '500' },
+
+  // Recent workouts
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  viewAll: { color: colors.primary, fontSize: 12, fontWeight: '600', marginBottom: 12 },
+  workoutCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.background,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderSubtle,
+    gap: 12,
+  },
+  workoutAvatar: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.surfacePrimary,
+    borderWidth: 1,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  workoutAvatarText: { color: colors.primary, fontSize: 15, fontWeight: '600' },
   workoutInfo: { flex: 1 },
-  workoutName: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  workoutMeta: { color: MUTED, fontSize: 10, marginTop: 4 },
-  workoutMenu: { color: '#AAA', fontSize: 18, paddingHorizontal: 5 },
-  emptyCard: { backgroundColor: '#1B1B1B', borderRadius: 12, padding: 18 },
-  emptyTitle: { color: '#FFF', fontSize: 13, fontWeight: '700' },
-  emptyText: { color: MUTED, fontSize: 11, marginTop: 6 },
+  workoutName: { color: colors.text, fontSize: 15, fontWeight: '500' },
+  workoutMeta: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    marginTop: 3,
+    fontVariant: ['tabular-nums'],
+  },
+  workoutMenu: { color: colors.textSecondary, fontSize: 18, paddingHorizontal: 5 },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    borderRadius: 12,
+    padding: 18,
+  },
+  emptyTitle: { color: colors.text, fontSize: 15, fontWeight: '600' },
+  emptyText: { color: colors.textSecondary, fontSize: 13, marginTop: 6 },
   footerSpace: { height: 35 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.75)', justifyContent: 'flex-end' },
-  modalContent: { backgroundColor: '#1B1B1B', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: 22, paddingBottom: 35 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 25 },
-  modalTitle: { color: '#FFF', fontSize: 15, fontWeight: '900', letterSpacing: 1.5 },
-  closeText: { color: MUTED, fontSize: 11, fontWeight: '800' },
-  inputLabel: { color: MUTED, fontSize: 10, fontWeight: '900', letterSpacing: 1, marginBottom: 9, marginTop: 12 },
-  input: { backgroundColor: '#242424', borderWidth: 1, borderColor: '#303030', borderRadius: 9, color: '#FFF', fontSize: 14, paddingHorizontal: 14, paddingVertical: 13 },
-  bioInput: { height: 90 },
-  saveButton: { backgroundColor: BLUE, borderRadius: 10, paddingVertical: 16, alignItems: 'center', marginTop: 25 },
+
+  // Edit Profile Modal
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.72)',
+    justifyContent: 'flex-end',
+  },
+  modalContent: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 20,
+    paddingBottom: 34,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  modalTitle: { color: colors.text, fontSize: 17, fontWeight: '600' },
+  closeText: { color: colors.textSecondary, fontSize: 14, fontWeight: '500' },
+  inputLabel: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.6,
+    marginBottom: 8,
+    marginTop: 12,
+  },
+  input: {
+    backgroundColor: colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    color: colors.text,
+    fontSize: 15,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  bioInput: { height: 92 },
+  saveButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 10,
+    paddingVertical: 15,
+    alignItems: 'center',
+    marginTop: 24,
+  },
   disabledButton: { opacity: 0.6 },
-  saveButtonText: { color: '#FFF', fontSize: 12, fontWeight: '900', letterSpacing: 1 },
+  saveButtonText: { color: colors.onPrimary, fontSize: 15, fontWeight: '600' },
 });

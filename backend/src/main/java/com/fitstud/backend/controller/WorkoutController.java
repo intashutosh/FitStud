@@ -27,21 +27,33 @@ public class WorkoutController {
         return UUID.fromString(userDetails.getUsername());
     }
 
+
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
+    @ResponseStatus(HttpStatus.CREATED) 
     public WorkoutResponse startBlankWorkout(
-            @AuthenticationPrincipal UserDetails userDetails) {
-        return workoutService.startBlankWorkout(getUserId(userDetails));
+            @AuthenticationPrincipal UserDetails userDetails,
+            @RequestParam(defaultValue = "false") boolean replaceExisting
+    ) {
+        return workoutService.startBlankWorkout(
+                getUserId(userDetails),
+                replaceExisting
+        );
     }
 
     @PostMapping("/from-routine/{routineId}")
     @ResponseStatus(HttpStatus.CREATED)
     public WorkoutResponse startFromRoutine(
             @AuthenticationPrincipal UserDetails userDetails,
-            @PathVariable UUID routineId) {
+            @PathVariable UUID routineId,
+            @RequestParam(defaultValue = "false") boolean replaceExisting
+    ) {
         return workoutService.startWorkoutFromRoutine(
-                getUserId(userDetails), routineId);
+                getUserId(userDetails),
+                routineId,
+                replaceExisting
+        );
     }
+
 
     @GetMapping
     public List<WorkoutResponse> getHistory(

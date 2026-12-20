@@ -137,19 +137,36 @@ export async function discardWorkout(workoutId: string): Promise<void> {
   await api.delete(`/workouts/${workoutId}`);
 }
 
-export async function startBlankWorkout(): Promise<WorkoutResponse> {
-  const response = await api.post<WorkoutResponse>('/workouts');
+
+export async function startBlankWorkout(
+  replaceExisting = false
+): Promise<WorkoutResponse> {
+  const response = await api.post<WorkoutResponse>(
+    '/workouts',
+    null,
+    {
+      params: replaceExisting ? { replaceExisting: true } : {},
+    }
+  );
+
   return response.data;
 }
 
 export async function startWorkoutFromRoutine(
-  routineId: string
+  routineId: string,
+  replaceExisting = false
 ): Promise<WorkoutResponse> {
   const response = await api.post<WorkoutResponse>(
-    `/workouts/from-routine/${routineId}`
+    `/workouts/from-routine/${routineId}`,
+    null,
+    {
+      params: replaceExisting ? { replaceExisting: true } : {},
+    }
   );
+
   return response.data;
 }
+
 
 export async function getWorkoutHistory(): Promise<WorkoutResponse[]> {
   const response = await api.get<WorkoutResponse[]>('/workouts');

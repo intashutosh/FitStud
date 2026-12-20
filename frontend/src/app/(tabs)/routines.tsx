@@ -1,4 +1,6 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState, useEffect } from 'react';
+
+import { Ionicons } from '@expo/vector-icons';
 
 import { colors } from '@/theme/colors';
 
@@ -32,7 +34,9 @@ import {
   getRoutineDetails
 } from '@/api/routine.api';
 import {
+  discardWorkout,
   getOngoingWorkouts,
+  getWorkoutDetails,
   startBlankWorkout,
   startWorkoutFromRoutine,
 } from '@/api/workout.api';
@@ -62,6 +66,38 @@ export default function RoutinesScreen() {
   const [ongoing, setOngoing] = useState<WorkoutResponse[]>([]);
   const [folders, setFolders] = useState<RoutineFolderResponse[]>([]);
   const [selectedFolderId, setSelectedFolderId] = useState<string>('MY_ROUTINES');
+  const activeWorkout = ongoing[0] ?? null;
+const [activeSubtitle, setActiveSubtitle] = useState<string>('');
+const [elapsedText, setElapsedText] = useState<string>('');
+const [discarding, setDiscarding] = useState(false);
+
+const formatElapsed = (startedAt?: string | null) => {
+  if (!startedAt) return '';
+  const diffSec = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000)
+  );
+  const hrs = Math.floor(diffSec / 3600);
+  const mins = Math.floor((diffSec % 3600) / 60);
+  const secs = diffSec % 60;
+  if (hrs > 0) return `${hrs}h ${mins}m`;
+  if (mins > 0) return `${mins}m ${secs}s`;
+  return `${secs}s`;
+};
+
+// Live ticking timer while a workout is in progress
+useEffect(() => {
+  if (!activeWorkout?.startedAt) {
+    setElapsedText('');
+    return;
+  }
+
+  const update = () => setElapsedText(formatElapsed(activeWorkout.startedAt));
+  update();
+
+  const timer = setInterval(update, 1000);
+  return () => clearInterval(timer);
+}, [activeWorkout?.id, activeWorkout?.startedAt]);
 
   // Loading & workout start state
   const [loading, setLoading] = useState(true);
@@ -94,6 +130,17 @@ export default function RoutinesScreen() {
 
       setRoutines(routineData);
       setOngoing(ongoingData);
+      if (ongoingData.length > 0) {
+  getWorkoutDetails(ongoingData[0].id)
+    .then((details) => {
+      const firstExercise = [...details.exercises]
+        .sort((a, b) => a.exercise.position - b.exercise.position)[0];
+      setActiveSubtitle(firstExercise?.exercise.exerciseName ?? 'Tap to resume');
+    })
+    .catch(() => setActiveSubtitle('Tap to resume'));
+} else {
+  setActiveSubtitle('');
+}
       setFolders(folderData);
       // Load exercise names for the cards in the background
 Promise.all(
@@ -174,10 +221,98 @@ Promise.all(
   );
 
   // Workout handlers
+  
+  // Workout handlers
+
+  const startEmptyWorkout = async (replaceExisting = false) => {
+    try {
+      setStarting(true);
+
+      const workout = await startBlankWorkout(replaceExisting);
+
+      router.push({
+        pathname: '/workout/[id]',
+        params: { id: workout.id },
+      });
+    } catch (error: any) {
+      Alert.alert(
+        'Could not start workout',
+        error?.response?.data?.error || 'Please try again.'
+      );
+    } finally {
+      setStarting(false);
+    }
+  };
+
+  const startRoutineWorkout = async (
+    routine: RoutineResponse,
+    replaceExisting = false
+  ) => {
+    try {
+      setStartingId(routine.id);
+
+      const workout = await startWorkoutFromRoutine(
+        routine.id,
+        replaceExisting
+      );
+
+      router.push({
+        pathname: '/workout/[id]',
+        params: { id: workout.id },
+      });
+    } catch (error: any) {
+      Alert.alert(
+        'Could not start routine',
+        error?.response?.data?.error || 'Please try again.'
+      );
+    } finally {
+      setStartingId(null);
+    }
+  };
+
+  const confirmWorkoutReplacement = (
+    existingWorkout: WorkoutResponse,
+    onStartNew: () => void
+  ) => {
+    Alert.alert(
+      'Workout already in progress',
+      'You already have a workout in progress. What would you like to do?',
+      [
+        {
+          text: 'Resume workout',
+          onPress: () => handleResume(existingWorkout.id),
+        },
+        {
+          text: 'Start new',
+          style: 'destructive',
+          onPress: onStartNew,
+        },
+        {
+          text: 'Cancel',
+          style: 'cancel',
+        },
+      ]
+    );
+  };
+
   const handleStartEmpty = async () => {
     try {
       setStarting(true);
+
+      // Fetch fresh data instead of relying on potentially stale screen state.
+      const activeWorkouts = await getOngoingWorkouts();
+      setOngoing(activeWorkouts);
+
+      if (activeWorkouts.length > 0) {
+        confirmWorkoutReplacement(
+          activeWorkouts[0],
+          () => startEmptyWorkout(true)
+        );
+        return;
+      }
+
       const workout = await startBlankWorkout();
+
       router.push({
         pathname: '/workout/[id]',
         params: { id: workout.id },
@@ -199,14 +334,50 @@ Promise.all(
     });
   };
 
+  const handleDiscardOngoing = (workout: WorkoutResponse) => {
+  if (discarding) return;
+
+  Alert.alert(
+    'Discard workout?',
+    'This will permanently delete your in-progress workout and logged sets.',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            setDiscarding(true);
+            await discardWorkout(workout.id);
+            setOngoing([]);
+            setActiveSubtitle('');
+          } catch {
+            Alert.alert('Error', 'Could not discard workout. Please try again.');
+          } finally {
+            setDiscarding(false);
+          }
+        },
+      },
+    ]
+  );
+};
+
   const handleStartRoutine = async (routine: RoutineResponse) => {
     try {
       setStartingId(routine.id);
-      const workout = await startWorkoutFromRoutine(routine.id);
-      router.push({
-        pathname: '/workout/[id]',
-        params: { id: workout.id },
-      });
+
+      const activeWorkouts = await getOngoingWorkouts();
+      setOngoing(activeWorkouts);
+
+      if (activeWorkouts.length > 0) {
+        confirmWorkoutReplacement(
+          activeWorkouts[0],
+          () => startRoutineWorkout(routine, true)
+        );
+        return;
+      }
+
+      await startRoutineWorkout(routine);
     } catch (error: any) {
       Alert.alert(
         'Could not start routine',
@@ -216,6 +387,7 @@ Promise.all(
       setStartingId(null);
     }
   };
+
 
   // Routine handlers
   const handleCreate = async () => {
@@ -549,7 +721,10 @@ setModalVisible(false);
         renderItem={renderRoutine}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+  styles.listContent,
+  activeWorkout && styles.listContentWithFloatingBar,
+]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -581,35 +756,7 @@ setModalVisible(false);
             </Pressable>
 
             {/* Ongoing workouts */}
-            {ongoing.length > 0 && (
-              <View style={styles.ongoingSection}>
-                <Text style={styles.sectionHeading}>IN PROGRESS</Text>
-
-                {ongoing.map((workout) => (
-                  <Pressable
-                    key={workout.id}
-                    style={styles.ongoingCard}
-                    onPress={() => handleResume(workout.id)}
-                  >
-                    <View style={styles.ongoingLeft}>
-                      <View style={styles.liveDot} />
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.ongoingTitle}>
-                          {workout.sourceRoutineId
-                            ? 'Routine workout'
-                            : 'Empty workout'}
-                        </Text>
-                        <Text style={styles.ongoingSubtitle}>
-                          Your workout is waiting
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Text style={styles.resumeText}>RESUME →</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
+            
 
             {/* Routine heading & actions */}
             <View style={styles.routineHeading}>
@@ -731,6 +878,49 @@ setModalVisible(false);
           ) : undefined
         }
       />
+
+      {activeWorkout && (
+  <Pressable
+    style={styles.floatingWorkoutBar}
+    onPress={() => handleResume(activeWorkout.id)}
+  >
+    <View style={styles.floatingIconCircle}>
+      <Ionicons name="chevron-up" size={20} color={colors.text} />
+    </View>
+
+    <View style={styles.floatingCenter}>
+      <View style={styles.floatingTitleRow}>
+        <View style={styles.liveDot} />
+        <Text style={styles.floatingTitle} numberOfLines={1}>
+          {activeWorkout.sourceRoutineId ? 'Routine workout' : 'Workout'}
+        </Text>
+        {!!elapsedText && (
+          <Text style={styles.floatingTimer}>{elapsedText}</Text>
+        )}
+      </View>
+
+      <Text style={styles.floatingSubtitle} numberOfLines={1}>
+        {activeSubtitle || 'Tap to resume'}
+      </Text>
+    </View>
+
+    <Pressable
+      hitSlop={8}
+      disabled={discarding}
+      style={[styles.floatingDiscardCircle, discarding && styles.disabled]}
+      onPress={(e) => {
+        e.stopPropagation();
+        handleDiscardOngoing(activeWorkout);
+      }}
+    >
+      {discarding ? (
+        <ActivityIndicator size="small" color={C.danger} />
+      ) : (
+        <Ionicons name="trash-outline" size={19} color={C.danger} />
+      )}
+    </Pressable>
+  </Pressable>
+)}
 
       {/* Create routine modal */}
       <Modal
@@ -1050,6 +1240,70 @@ folderSwitchCount: {
 },
 folderSwitchTextActive: {
   color: colors.onPrimary,
+},
+
+listContentWithFloatingBar: {
+  paddingBottom: 110,
+},
+floatingWorkoutBar: {
+  position: 'absolute',
+  left: 12,
+  right: 12,
+  bottom: 10,
+  backgroundColor: colors.surface,
+  borderWidth: 1,
+  borderColor: colors.borderSubtle,
+  borderRadius: 34,
+  paddingVertical: 10,
+  paddingHorizontal: 12,
+  flexDirection: 'row',
+  alignItems: 'center',
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: 6 },
+  shadowOpacity: 0.45,
+  shadowRadius: 10,
+  elevation: 10,
+},
+floatingIconCircle: {
+  width: 42,
+  height: 42,
+  borderRadius: 21,
+  backgroundColor: colors.surfaceElevated,
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginRight: 12,
+},
+floatingCenter: {
+  flex: 1,
+  marginRight: 10,
+},
+floatingTitleRow: {
+  flexDirection: 'row',
+  alignItems: 'center',
+},
+floatingTitle: {
+  color: colors.text,
+  fontSize: 15,
+  fontWeight: '700',
+  marginRight: 6,
+},
+floatingTimer: {
+  color: colors.textSecondary,
+  fontSize: 14,
+  fontWeight: '500',
+},
+floatingSubtitle: {
+  color: colors.textSecondary,
+  fontSize: 13,
+  marginTop: 2,
+},
+floatingDiscardCircle: {
+  width: 42,
+  height: 42,
+  borderRadius: 21,
+  backgroundColor: 'rgba(228, 119, 119, 0.14)',
+  alignItems: 'center',
+  justifyContent: 'center',
 },
 
   // Search

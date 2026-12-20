@@ -58,33 +58,80 @@ public class WorkoutService {
         this.workoutMapper = workoutMapper;
     }
 
+
     @Transactional
-    public WorkoutResponse startBlankWorkout(UUID userId) {
-        User user = userRepository.findById(userId)
+    public WorkoutResponse startBlankWorkout(
+            UUID userId,
+            boolean replaceExisting
+    ) {
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found"));
 
-        Workout workout = Workout.start(user, null);
+        List<Workout> ongoingWorkouts =
+                workoutRepository.findByUser_IdAndStatusOrderByStartedAtDesc(
+                        userId,
+                        WorkoutStatus.IN_PROGRESS
+                );
 
-        workout = workoutRepository.save(workout);
-        return  workoutMapper.toWorkoutResponse(workout);
+        if (!ongoingWorkouts.isEmpty() && !replaceExisting) {
+            throw new IllegalStateException(
+                    "You already have a workout in progress"
+            );
+        }
+
+        if (replaceExisting) {
+            for (Workout ongoingWorkout : ongoingWorkouts) {
+                deleteWorkoutAndChildren(ongoingWorkout);
+            }
+        }
+
+        Workout workout = workoutRepository.save(
+                Workout.start(user, null)
+        );
+
+        return workoutMapper.toWorkoutResponse(workout);
     }
+
+
 
     @Transactional
     public WorkoutResponse startWorkoutFromRoutine(
             UUID userId,
-            UUID routineId
+            UUID routineId,
+            boolean replaceExisting
     ) {
-        User user = userRepository.findById(userId)
+        User user = userRepository.findByIdForUpdate(userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("User not found"));
 
+        // Validate routine before deleting the existing workout
         Routine routine = routineRepository
                 .findByIdAndUser_Id(routineId, userId)
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Routine not found"));
 
-        Workout workout = workoutRepository.save(Workout.start(user, routine));
+        List<Workout> ongoingWorkouts =
+                workoutRepository.findByUser_IdAndStatusOrderByStartedAtDesc(
+                        userId,
+                        WorkoutStatus.IN_PROGRESS
+                );
+
+        if (!ongoingWorkouts.isEmpty() && !replaceExisting) {
+            throw new IllegalStateException(
+                    "You already have a workout in progress"
+            );
+        }
+
+        if (replaceExisting) {
+            for (Workout ongoingWorkout : ongoingWorkouts) {
+                deleteWorkoutAndChildren(ongoingWorkout);
+            }
+        }
+
+        Workout workout = workoutRepository.save(
+                Workout.start(user, routine)
+        );
 
         List<RoutineExercise> routineExercises =
                 routineExerciseRepository
@@ -112,6 +159,7 @@ public class WorkoutService {
 
         return workoutMapper.toWorkoutResponse(workout);
     }
+
 
     @Transactional
     public WorkoutSetResponse addSet(
@@ -362,6 +410,13 @@ public class WorkoutService {
                     "Only in-progress workouts can be discarded");
         }
 
+        deleteWorkoutAndChildren(workout);
+    }
+
+    private void deleteWorkoutAndChildren(Workout workout) {
+
+        UUID workoutId = workout.getId();
+
         List<WorkoutExercise> exercises =
                 workoutExerciseRepository
                         .findByWorkout_IdOrderByPositionAsc(workoutId);
@@ -381,6 +436,7 @@ public class WorkoutService {
         workoutExerciseRepository.flush();
 
         workoutRepository.delete(workout);
+        workoutRepository.flush();
     }
 
     @Transactional(readOnly = true)

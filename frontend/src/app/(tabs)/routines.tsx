@@ -1375,7 +1375,10 @@ floatingDiscardCircle: {
   startRoutineButton: {
     backgroundColor: colors.primary,
     borderRadius: 9,
-    paddingVertical: 11,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    alignSelf: 'flex-end', // use 'center' or 'flex-end' to align differently
+    minWidth: 130,           // keeps width steady when the loading spinner shows
     alignItems: 'center',
     marginTop: 14,
   },

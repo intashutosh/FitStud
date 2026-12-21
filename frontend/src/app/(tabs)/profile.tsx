@@ -223,12 +223,7 @@ export default function ProfileScreen() {
           </View>
           <View style={styles.identityDetails}>
             <Text style={styles.displayName}>{profile.displayName}</Text>
-            <Text style={styles.bio} numberOfLines={2}>{profile.bio || 'Building consistency, one workout at a time.'}</Text>
-            <Text style={styles.memberSince}>Member since {new Date(profile.createdAt).toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}</Text>
-          </View>
-        </View>
-
-        <View style={styles.socialStats}>
+            <View style={styles.socialStats}>
           <View style={styles.socialStat}>
             <Text style={styles.socialValue}>{workouts.length}</Text>
             <Text style={styles.socialLabel}>Workouts</Text>
@@ -242,6 +237,10 @@ export default function ProfileScreen() {
             <Text style={styles.socialLabel}>Following</Text>
           </View>
         </View>
+          </View>
+        </View>
+
+        
 
         <View style={styles.performanceCard}>
           <View style={styles.performanceHeader}>
@@ -398,6 +397,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     gap: 16,
     marginTop: 16,
+    marginBottom: 18,
   },
   avatar: {
     width: 74,
@@ -418,19 +418,24 @@ const styles = StyleSheet.create({
   // Social stats
   socialStats: {
     flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: 18,
-    marginBottom: 18,
-    paddingHorizontal: 16,
+    justifyContent: 'space-between',
+    marginTop: 8,
+    paddingRight: 8,
   },
-  socialStat: { alignItems: 'center', minWidth: 75 },
+  socialStat: {
+    alignItems: 'flex-start',
+  },
   socialValue: {
     color: colors.text,
-    fontSize: 17,
+    fontSize: 16,
     fontWeight: '600',
+    marginTop: 2,
     fontVariant: ['tabular-nums'],
   },
-  socialLabel: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
+  socialLabel: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
 
   // Performance chart card
   performanceCard: {

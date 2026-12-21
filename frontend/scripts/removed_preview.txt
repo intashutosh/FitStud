@@ -1,0 +1,133 @@
+Original: 708 | Keep: 578 | Remove: 130
+Images on disk: 1231 | Keep: 1072 | Delete: 159
+------------------------------------------------------------------------------------------
+90-90-hold                               | 90/90 Hold                           | category=stretching
+90-90-switch                             | 90/90 Switch                         | category=stretching
+banded-adductor-stretch                  | Banded Adductor Stretch              | category=stretching
+banded-ankle-stretch                     | Banded Ankle Stretch                 | category=stretching
+banded-calf-stretch                      | Banded Calf Stretch                  | category=stretching
+banded-chest-stretch                     | Banded Chest Stretch                 | category=stretching
+banded-figure-4-stretch                  | Banded Figure-4 Stretch              | category=stretching
+banded-hamstring-stretch                 | Banded Hamstring Stretch             | category=stretching
+banded-it-band-stretch                   | Banded IT-Band Stretch               | category=stretching
+banded-lat-stretch                       | Banded Lat Stretch                   | category=stretching
+banded-rear-delt-stretch                 | Banded Rear Delt Stretch             | category=stretching
+banded-shoulder-stretch                  | Banded Shoulder Stretch              | category=stretching
+banded-triceps-stretch                   | Banded Triceps Stretch               | category=stretching
+bench-adductor-stretch                   | Bench Adductor Stretch               | category=stretching
+bench-ankle-stretch                      | Bench Ankle Stretch                  | category=stretching
+bench-bulgarian-split-stretch            | Bench Bulgarian Split Stretch        | category=stretching
+bench-calf-stretch                       | Bench Calf Stretch                   | category=stretching
+bench-chest-stretch                      | Bench Chest Stretch                  | category=stretching
+bench-childs-pose                        | Bench Child's Pose                   | category=stretching
+bench-couch-stretch                      | Bench Couch Stretch                  | category=stretching
+bench-figure-4-glute-stretch             | Bench Figure-4 Glute Stretch         | category=stretching
+bench-hamstring-stretch                  | Bench Hamstring Stretch              | category=stretching
+bench-lat-stretch                        | Bench Lat Stretch                    | category=stretching
+butterfly-stretch                        | Butterfly Stretch                    | category=stretching
+camel-pose                               | Camel Pose                           | category=stretching
+cat-cow                                  | Cat-Cow                              | category=stretching
+cat-stretch                              | Cat Stretch                          | category=stretching
+childs-pose                              | Child's Pose                         | category=stretching
+cobra-stretch                            | Cobra Stretch                        | category=stretching
+cow-face-pose                            | Cow Face Pose                        | category=stretching
+cross-body-shoulder-stretch              | Cross-Body Shoulder Stretch          | category=stretching
+doorway-chest-stretch                    | Doorway Chest Stretch                | category=stretching
+downward-dog                             | Downward-Facing Dog                  | category=stretching
+downward-dog-pedal                       | Downward Dog Pedal                   | category=stretching
+downward-dog-to-low-lunge                | Downward Dog to Low Lunge            | category=stretching
+easy-pose                                | Easy Pose                            | category=stretching
+fish-pose                                | Fish Pose                            | category=stretching
+frog-stretch                             | Frog Stretch                         | category=stretching
+garland-pose                             | Garland Pose                         | category=stretching
+half-kneeling-hip-flexor-rock            | Half-Kneeling Hip Flexor Rock        | category=stretching
+happy-baby                               | Happy Baby Pose                      | category=stretching
+head-to-knee-pose                        | Head-to-Knee Pose                    | category=stretching
+hero-pose                                | Hero Pose                            | category=stretching
+knee-to-chest-stretch                    | Knee-to-Chest Stretch                | category=stretching
+kneeling-hip-flexor-stretch              | Kneeling Hip Flexor Stretch          | category=stretching
+kneeling-wrist-stretch                   | Kneeling Wrist Stretch               | category=stretching
+lateral-leg-swing                        | Lateral Leg Swing                    | category=stretching
+lean-back-90-90-hold                     | Lean-Back 90/90 Hold                 | category=stretching
+leg-swing-front-to-back                  | Front-to-Back Leg Swing              | category=stretching
+legs-up-the-wall                         | Legs-Up-the-Wall Pose                | category=stretching
+lizard-stretch                           | Lizard Stretch                       | category=stretching
+low-lunge                                | Low Lunge                            | category=stretching
+low-lunge-to-half-split                  | Low Lunge to Half Split              | category=stretching
+lying-quad-stretch                       | Lying Quad Stretch                   | category=stretching
+mountain-pose                            | Mountain Pose                        | category=stretching
+neck-side-stretch                        | Neck Side Stretch                    | category=stretching
+overhead-triceps-stretch                 | Overhead Triceps Stretch             | category=stretching
+pigeon-stretch                           | Pigeon Stretch                       | category=stretching
+pilates-roll-down                        | Pilates Roll Down                    | category=stretching
+pilates-saw                              | Pilates Saw                          | category=stretching
+pilates-spine-stretch-forward            | Pilates Spine Stretch Forward        | category=stretching
+pilates-spine-twist                      | Pilates Spine Twist                  | category=stretching
+plow-pose                                | Plow Pose                            | category=stretching
+puppy-pose                               | Puppy Pose                           | category=stretching
+pyramid-pose                             | Pyramid Pose                         | category=stretching
+reclined-butterfly                       | Reclined Butterfly                   | category=stretching
+savasana                                 | Corpse Pose                          | category=stretching
+seated-forward-fold                      | Seated Forward Fold                  | category=stretching
+seated-spinal-twist                      | Seated Spinal Twist                  | category=stretching
+seated-straddle-stretch                  | Seated Straddle Stretch              | category=stretching
+sphinx-pose                              | Sphinx Pose                          | category=stretching
+standing-adductor-stretch                | Standing Adductor Stretch            | category=stretching
+standing-calf-stretch                    | Standing Calf Stretch                | category=stretching
+standing-forward-fold                    | Standing Forward Fold                | category=stretching
+standing-forward-fold-to-half-lift       | Standing Forward Fold to Half Lift   | category=stretching
+standing-quad-stretch                    | Standing Quad Stretch                | category=stretching
+standing-side-bend                       | Standing Side Bend                   | category=stretching
+standing-side-bend-flow                  | Standing Side Bend Flow              | category=stretching
+standing-split                           | Standing Split                       | category=stretching
+supine-spinal-twist                      | Supine Spinal Twist                  | category=stretching
+thread-the-needle                        | Thread the Needle                    | category=stretching
+thread-the-needle-flow                   | Thread the Needle Flow               | category=stretching
+torso-twists                             | Torso Twists                         | category=stretching
+triangle-pose                            | Triangle Pose                        | category=stretching
+upward-dog                               | Upward-Facing Dog                    | category=stretching
+wall-hamstring-stretch                   | Wall Hamstring Stretch               | category=stretching
+wide-legged-forward-fold                 | Wide-Legged Forward Fold             | category=stretching
+worlds-greatest-stretch                  | World's Greatest Stretch             | category=stretching
+balance-dome-crunch                      | Balance Dome Crunch                  | equipment=bosu_ball
+balance-dome-glute-bridge                | Balance Dome Glute Bridge            | equipment=bosu_ball
+balance-dome-plank                       | Balance Dome Plank                   | equipment=bosu_ball
+balance-dome-push-up                     | Balance Dome Push-Up                 | equipment=bosu_ball
+balance-dome-single-leg-stand            | Balance Dome Single-Leg Stand        | equipment=bosu_ball
+balance-dome-squat                       | Balance Dome Squat                   | equipment=bosu_ball
+balance-dome-squat-hold                  | Balance Dome Squat Hold              | equipment=bosu_ball
+balance-dome-stand                       | Balance Dome Stand                   | equipment=bosu_ball
+balance-dome-step-up                     | Balance Dome Step-Up                 | equipment=bosu_ball
+boat-pose                                | Boat Pose                            | non_gym_blocklist
+bow-pose                                 | Bow Pose                             | non_gym_blocklist
+chair-pose                               | Chair Pose                           | non_gym_blocklist
+chin-tuck-hold                           | Chin Tuck Hold                       | non_gym_blocklist
+crescent-lunge                           | Crescent Lunge                       | non_gym_blocklist
+crow-pose                                | Crow Pose                            | non_gym_blocklist
+dancer-pose                              | Dancer Pose                          | non_gym_blocklist
+dolphin-pose                             | Dolphin Pose                         | non_gym_blocklist
+downward-dog-knee-tuck                   | Downward Dog Knee Tuck               | non_gym_blocklist
+downward-dog-to-knee-drive               | Downward Dog to Knee Drive           | non_gym_blocklist
+downward-dog-to-plank                    | Downward Dog to Plank                | non_gym_blocklist
+downward-dog-to-upward-dog               | Downward Dog to Upward Dog           | non_gym_blocklist
+eagle-pose                               | Eagle Pose                           | non_gym_blocklist
+extended-side-angle                      | Extended Side Angle Pose             | non_gym_blocklist
+half-moon-pose                           | Half Moon Pose                       | non_gym_blocklist
+heel-to-toe-walk                         | Heel-to-Toe Walk                     | non_gym_blocklist
+isometric-neck-side                      | Isometric Neck Lateral Flexion       | non_gym_blocklist
+locust-pose                              | Locust Pose                          | non_gym_blocklist
+pilates-kneeling-side-kick               | Pilates Kneeling Side Kick           | non_gym_blocklist
+pilates-leg-pull-back                    | Pilates Leg Pull Back                | non_gym_blocklist
+pilates-leg-pull-front                   | Pilates Leg Pull Front               | non_gym_blocklist
+pilates-roll-over                        | Pilates Roll Over                    | non_gym_blocklist
+pilates-side-bend                        | Pilates Side Bend                    | non_gym_blocklist
+revolved-chair-pose                      | Revolved Chair Pose                  | non_gym_blocklist
+revolved-crescent-lunge                  | Revolved Crescent Lunge              | non_gym_blocklist
+supported-shoulderstand                  | Supported Shoulderstand              | non_gym_blocklist
+supported-single-leg-stand               | Supported Single-Leg Stand           | non_gym_blocklist
+tandem-stance                            | Tandem Stance                        | non_gym_blocklist
+three-legged-dog                         | Three-Legged Downward Dog            | non_gym_blocklist
+tree-pose                                | Tree Pose                            | non_gym_blocklist
+warrior-one                              | Warrior I                            | non_gym_blocklist
+warrior-three                            | Warrior III                          | non_gym_blocklist
+warrior-two                              | Warrior II                           | non_gym_blocklist

@@ -2,6 +2,7 @@ package com.fitstud.backend.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fitstud.backend.dto.RegisterRequest;
+import com.fitstud.backend.repository.UserRepository;
 import com.fitstud.backend.service.AuthService;
 import com.fitstud.backend.service.JwtService;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,9 @@ class AuthControllerTest {
     // 3. Change @MockBean to @MockitoBean
     @MockitoBean
     private JwtService jwtService;
+
+    @MockitoBean
+    private UserRepository userRepository;
 
     @Test
     void registrationRejectsInvalidEmail() throws Exception {

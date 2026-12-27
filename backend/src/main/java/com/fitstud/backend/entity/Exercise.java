@@ -1,5 +1,6 @@
 package com.fitstud.backend.entity;
 
+import com.fitstud.backend.enums.ExerciseType;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -50,6 +51,10 @@ public class Exercise {
 
     @Column(name = "image_main_path")
     private String imageMainPath;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "exercise_type", length = 40)
+    private ExerciseType exerciseType;
 
     @ElementCollection
     @CollectionTable(name = "exercise_primary_muscles", joinColumns = @JoinColumn(name = "exercise_id"))
@@ -138,6 +143,9 @@ public class Exercise {
     public List<String> getSecondaryMuscles() { return List.copyOf(secondaryMuscles); }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+    public ExerciseType getExerciseType() {
+        return exerciseType;
+    }
 
     public void setName(String name) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Exercise name cannot be blank");

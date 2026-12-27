@@ -519,7 +519,7 @@ notesSubtitle: {
 },
 
 addNoteButton: {
-  backgroundColor: COLORS.surfaceBlue || '#18283F',
+  backgroundColor: COLORS.surface || '#18283F',
   paddingHorizontal: 13,
   paddingVertical: 9,
   borderRadius: 9,

@@ -117,6 +117,30 @@ public class PersonalRecord {
         return record;
     }
 
+    public void updateRecord(
+            BigDecimal recordValue,
+            Workout workout,
+            WorkoutSet workoutSet,
+            Instant achievedAt
+    ) {
+        if (recordValue == null || workout == null || achievedAt == null) {
+            throw new IllegalArgumentException(
+                    "Record value, workout and achieved time cannot be null"
+            );
+        }
+
+        if (recordValue.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException(
+                    "Record value cannot be negative"
+            );
+        }
+
+        this.recordValue = recordValue;
+        this.workout = workout;
+        this.workoutSet = workoutSet;
+        this.achievedAt = achievedAt;
+    }
+
     @PrePersist
     protected void onCreate() {
         if (id == null) {

@@ -53,6 +53,8 @@ public class WorkoutMapper {
                 workoutSet.getSetType(),
                 workoutSet.getWeightKg(),
                 workoutSet.getReps(),
+                workoutSet.getDurationSeconds(),
+                workoutSet.getDistanceMeters(),
                 workoutSet.isCompleted(),
                 workoutSet.getCompletedAt()
         );

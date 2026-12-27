@@ -22,6 +22,7 @@ import com.fitstud.backend.entity.WorkoutSet;
 import com.fitstud.backend.repository.WorkoutSetRepository;
 import java.math.BigDecimal;
 import com.fitstud.backend.mapper.WorkoutMapper;
+import com.fitstud.backend.enums.ExerciseType;
 
 import java.util.List;
 import java.util.Optional;
@@ -167,7 +168,9 @@ public class WorkoutService {
             UUID workoutId,
             UUID workoutExerciseId,
             BigDecimal weightKg,
-            Integer reps
+            Integer reps,
+            Integer durationSeconds,
+            BigDecimal distanceMeters
     ) {
         Workout workout = workoutRepository
                 .findByIdAndUserIdForUpdate(workoutId, userId)
@@ -194,7 +197,9 @@ public class WorkoutService {
                 workoutExercise,
                 setNumber,
                 weightKg,
-                reps
+                reps,
+                durationSeconds,
+                distanceMeters
         );
 
         workoutSet =  workoutSetRepository.save(workoutSet);
@@ -208,8 +213,10 @@ public class WorkoutService {
             UUID workoutExerciseId,
             UUID setId,
             BigDecimal weightKg,
-            Integer reps
-    ) {
+            Integer reps,
+            Integer durationSeconds,
+            BigDecimal distanceMeters
+    ){
         Workout workout = workoutRepository
                 .findByIdAndUserIdForUpdate(workoutId, userId)
                 .orElseThrow(() ->
@@ -235,6 +242,8 @@ public class WorkoutService {
 
         workoutSet.setWeightKg(weightKg);
         workoutSet.setReps(reps);
+        workoutSet.setDurationSeconds(durationSeconds);
+        workoutSet.setDistanceMeters(distanceMeters);
 
         workoutSet =  workoutSetRepository.save(workoutSet);
 
@@ -373,16 +382,37 @@ public class WorkoutService {
                     continue;
                 }
 
-                if (set.getWeightKg() == null || set.getReps() == null) {
-                    throw new IllegalStateException(
-                            "Completed set must have both weight and reps"
-                    );
+                ExerciseType exerciseType =
+                        exercise.getExercise().getExerciseType();
+
+                switch (exerciseType) {
+                    case WEIGHT_REPS -> {
+                        BigDecimal setVolume = set.getWeightKg()
+                                .multiply(BigDecimal.valueOf(set.getReps()));
+
+                        totalVolume = totalVolume.add(setVolume);
+                    }
+
+                    case BODYWEIGHT_REPS -> {
+                        // Count external added weight only, not bodyweight.
+                        if (set.getWeightKg() != null) {
+                            BigDecimal setVolume = set.getWeightKg()
+                                    .multiply(BigDecimal.valueOf(set.getReps()));
+
+                            totalVolume = totalVolume.add(setVolume);
+                        }
+                    }
+
+                    // These exercise types do not contribute to kg × reps volume.
+                    case REPS_ONLY,
+                         BODYWEIGHT_ASSISTED_REPS,
+                         DURATION,
+                         WEIGHT_DURATION,
+                         DISTANCE_DURATION,
+                         SHORT_DISTANCE_WEIGHT -> {
+                    }
                 }
 
-                BigDecimal setVolume = set.getWeightKg()
-                        .multiply(BigDecimal.valueOf(set.getReps()));
-
-                totalVolume = totalVolume.add(setVolume);
                 completedSets++;
             }
         }

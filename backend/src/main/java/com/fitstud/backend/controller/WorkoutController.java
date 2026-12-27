@@ -115,8 +115,14 @@ public class WorkoutController {
             @PathVariable UUID exerciseId,
             @Valid @RequestBody AddWorkoutSetRequest request) {
         return workoutService.addSet(
-                getUserId(userDetails), workoutId, exerciseId,
-                request.weightKg(), request.reps());
+                getUserId(userDetails),
+                workoutId,
+                exerciseId,
+                request.weightKg(),
+                request.reps(),
+                request.durationSeconds(),
+                request.distanceMeters()
+        );
     }
 
     @PutMapping("/{workoutId}/exercises/{exerciseId}/sets/{setId}")
@@ -127,8 +133,15 @@ public class WorkoutController {
             @PathVariable UUID setId,
             @Valid @RequestBody UpdateWorkoutSetRequest request) {
         return workoutService.updateSet(
-                getUserId(userDetails), workoutId, exerciseId, setId,
-                request.weightKg(), request.reps());
+                getUserId(userDetails),
+                workoutId,
+                exerciseId,
+                setId,
+                request.weightKg(),
+                request.reps(),
+                request.durationSeconds(),
+                request.distanceMeters()
+        );
     }
 
     @PatchMapping("/{workoutId}/exercises/{exerciseId}/sets/{setId}/completion")

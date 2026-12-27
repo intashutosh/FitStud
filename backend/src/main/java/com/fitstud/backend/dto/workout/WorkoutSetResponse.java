@@ -12,6 +12,8 @@ public record WorkoutSetResponse(
         SetType setType,
         BigDecimal weightKg,
         Integer reps,
+        Integer durationSeconds,
+        BigDecimal distanceMeters,
         boolean completed,
         Instant completedAt
 ) {}

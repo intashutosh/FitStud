@@ -11,6 +11,12 @@ public record AddWorkoutSetRequest(
         BigDecimal weightKg,
 
         @Min(1)
-        Integer reps
+        Integer reps,
+
+        @Min(1)
+        Integer durationSeconds,
+
+        @DecimalMin(value = "0.0", inclusive = false)
+        BigDecimal distanceMeters
 
 ) {}

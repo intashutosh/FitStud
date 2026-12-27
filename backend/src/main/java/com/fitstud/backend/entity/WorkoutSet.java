@@ -1,6 +1,7 @@
 package com.fitstud.backend.entity;
 
 import com.fitstud.backend.enums.SetType;
+import com.fitstud.backend.enums.ExerciseType;
 
 import jakarta.persistence.*;
 
@@ -47,6 +48,12 @@ public class WorkoutSet {
     @Column(name = "reps")
     private Integer reps;
 
+    @Column(name = "duration_seconds")
+    private Integer durationSeconds;
+
+    @Column(name = "distance_meters", precision = 12, scale = 2)
+    private BigDecimal distanceMeters;
+
     @Column(nullable = false)
     private boolean completed;
 
@@ -66,7 +73,9 @@ public class WorkoutSet {
             WorkoutExercise workoutExercise,
             int setNumber,
             BigDecimal weightKg,
-            Integer reps
+            Integer reps,
+            Integer durationSeconds,
+            BigDecimal distanceMeters
     ) {
         if (workoutExercise == null) {
             throw new IllegalArgumentException(
@@ -80,6 +89,8 @@ public class WorkoutSet {
         workoutSet.setType(SetType.NORMAL);
         workoutSet.setWeightKg(weightKg);
         workoutSet.setReps(reps);
+        workoutSet.setDurationSeconds(durationSeconds);
+        workoutSet.setDistanceMeters(distanceMeters);
         workoutSet.completed = false;
         workoutSet.completedAt = null;
 
@@ -153,14 +164,77 @@ public class WorkoutSet {
         this.reps = reps;
     }
 
+    public void setDurationSeconds(Integer durationSeconds) {
+        if (durationSeconds != null && durationSeconds <= 0) {
+            throw new IllegalArgumentException(
+                    "Duration must be greater than 0"
+            );
+        }
+
+        if (completed && durationSeconds == null) {
+            throw new IllegalStateException(
+                    "Cannot clear duration of a completed set"
+            );
+        }
+
+        this.durationSeconds = durationSeconds;
+    }
+
+    public void setDistanceMeters(BigDecimal distanceMeters) {
+        if (distanceMeters != null &&
+                distanceMeters.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException(
+                    "Distance must be greater than 0"
+            );
+        }
+
+        if (completed && distanceMeters == null) {
+            throw new IllegalStateException(
+                    "Cannot clear distance of a completed set"
+            );
+        }
+
+        this.distanceMeters = distanceMeters;
+    }
+
     public void markCompleted() {
         if (completed) {
             return;
         }
 
-        if (weightKg == null || reps == null) {
+        ExerciseType exerciseType = workoutExercise
+                .getExercise()
+                .getExerciseType();
+
+        boolean valid = switch (exerciseType) {
+            case WEIGHT_REPS ->
+                    weightKg != null && reps != null;
+
+            case REPS_ONLY ->
+                    reps != null;
+
+            case BODYWEIGHT_REPS ->
+                    reps != null;
+
+            case BODYWEIGHT_ASSISTED_REPS ->
+                    weightKg != null && reps != null;
+
+            case DURATION ->
+                    durationSeconds != null;
+
+            case WEIGHT_DURATION ->
+                    weightKg != null && durationSeconds != null;
+
+            case DISTANCE_DURATION ->
+                    distanceMeters != null && durationSeconds != null;
+
+            case SHORT_DISTANCE_WEIGHT ->
+                    weightKg != null && distanceMeters != null;
+        };
+
+        if (!valid) {
             throw new IllegalStateException(
-                    "Enter weight and reps before completing a set"
+                    "Enter all required exercise values before completing a set"
             );
         }
 
@@ -195,6 +269,14 @@ public class WorkoutSet {
 
     public Integer getReps() {
         return reps;
+    }
+
+    public Integer getDurationSeconds() {
+        return durationSeconds;
+    }
+
+    public BigDecimal getDistanceMeters() {
+        return distanceMeters;
     }
 
     public boolean isCompleted() {

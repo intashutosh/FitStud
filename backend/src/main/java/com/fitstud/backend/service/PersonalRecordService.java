@@ -12,6 +12,7 @@ import com.fitstud.backend.entity.User;
 import com.fitstud.backend.entity.Exercise;
 import com.fitstud.backend.entity.Workout;
 import com.fitstud.backend.dto.personalrecord.PersonalRecordResponse;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
 
@@ -447,6 +448,7 @@ public class PersonalRecordService {
         );
     }
 
+    @Transactional(readOnly = true)
     public List<PersonalRecordResponse> getUserRecords(UUID userId) {
         return personalRecordRepository.findByUser_Id(userId)
                 .stream()
@@ -454,6 +456,7 @@ public class PersonalRecordService {
                 .toList();
     }
 
+    @Transactional(readOnly = true)
     public List<PersonalRecordResponse> getExerciseRecords(
             UUID userId,
             UUID exerciseId

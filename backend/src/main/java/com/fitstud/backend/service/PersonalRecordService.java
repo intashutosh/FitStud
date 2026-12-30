@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import com.fitstud.backend.entity.User;
 import com.fitstud.backend.entity.Exercise;
 import com.fitstud.backend.entity.Workout;
+import com.fitstud.backend.dto.personalrecord.PersonalRecordResponse;
 
 import java.util.Comparator;
 
@@ -441,5 +442,41 @@ public class PersonalRecordService {
                 workout,
                 improvedCandidates
         );
+    }
+
+    private PersonalRecordResponse toResponse(PersonalRecord record) {
+        Exercise exercise = record.getExercise();
+
+        return new PersonalRecordResponse(
+                record.getId(),
+                exercise.getId(),
+                exercise.getName(),
+                exercise.getExerciseType(),
+                record.getRecordType(),
+                record.getRecordValue(),
+                record.getWorkout().getId(),
+                record.getWorkoutSet() != null
+                        ? record.getWorkoutSet().getId()
+                        : null,
+                record.getAchievedAt()
+        );
+    }
+
+    public List<PersonalRecordResponse> getUserRecords(UUID userId) {
+        return personalRecordRepository.findByUser_Id(userId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    public List<PersonalRecordResponse> getExerciseRecords(
+            UUID userId,
+            UUID exerciseId
+    ) {
+        return personalRecordRepository
+                .findByUser_IdAndExercise_Id(userId, exerciseId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
     }
 }

@@ -39,6 +39,7 @@ public class WorkoutService {
     private final ExerciseRepository exerciseRepository;
     private final WorkoutSetRepository workoutSetRepository;
     private final WorkoutMapper workoutMapper;
+    private final PersonalRecordService personalRecordService;
 
     public WorkoutService(
             WorkoutRepository workoutRepository,
@@ -47,7 +48,8 @@ public class WorkoutService {
             RoutineRepository routineRepository,
             RoutineExerciseRepository routineExerciseRepository,
             ExerciseRepository exerciseRepository, WorkoutSetRepository workoutSetRepository,
-            WorkoutMapper workoutMapper
+            WorkoutMapper workoutMapper,
+            PersonalRecordService personalRecordService
     ) {
         this.workoutRepository = workoutRepository;
         this.workoutExerciseRepository = workoutExerciseRepository;
@@ -57,6 +59,7 @@ public class WorkoutService {
         this.exerciseRepository = exerciseRepository;
         this.workoutSetRepository = workoutSetRepository;
         this.workoutMapper = workoutMapper;
+        this.personalRecordService = personalRecordService;
     }
 
 
@@ -368,6 +371,8 @@ public class WorkoutService {
         BigDecimal totalVolume = BigDecimal.ZERO;
         int completedSets = 0;
 
+        int prCount = 0;
+
         for (WorkoutExercise exercise : exercises) {
 
             List<WorkoutSet> sets =
@@ -415,10 +420,14 @@ public class WorkoutService {
 
                 completedSets++;
             }
-        }
 
-        // PR detection will be implemented separately.
-        int prCount = 0;
+            prCount += personalRecordService.processExerciseRecords(
+                    workout.getUser(),
+                    exercise.getExercise(),
+                    workout,
+                    sets
+            );
+        }
 
         workout.finish(totalVolume, completedSets, prCount);
 

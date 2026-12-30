@@ -420,4 +420,26 @@ public class PersonalRecordService {
 
         return recordsToSave.size();
     }
+
+    public int processExerciseRecords(
+            User user,
+            Exercise exercise,
+            Workout workout,
+            List<WorkoutSet> sets
+    ) {
+        List<PrCandidate> improvedCandidates =
+                findImprovedCandidatesForExercise(
+                        user.getId(),
+                        exercise.getId(),
+                        exercise.getExerciseType(),
+                        sets
+                );
+
+        return persistImprovedCandidates(
+                user,
+                exercise,
+                workout,
+                improvedCandidates
+        );
+    }
 }

@@ -5,6 +5,7 @@ import com.fitstud.backend.entity.WorkoutSet;
 import com.fitstud.backend.enums.ExerciseType;
 import com.fitstud.backend.enums.PersonalRecordType;
 import com.fitstud.backend.enums.SetType;
+import com.fitstud.backend.mapper.PersonalRecordMapper;
 import com.fitstud.backend.repository.PersonalRecordRepository;
 import org.springframework.stereotype.Service;
 import com.fitstud.backend.entity.User;
@@ -32,9 +33,11 @@ public class PersonalRecordService {
     private static final int MAX_1RM_REPS = 10;
 
     private final PersonalRecordRepository personalRecordRepository;
+    private final PersonalRecordMapper personalRecordMapper;
 
-    public PersonalRecordService(PersonalRecordRepository personalRecordRepository) {
+    public PersonalRecordService(PersonalRecordRepository personalRecordRepository, PersonalRecordMapper personalRecordMapper) {
         this.personalRecordRepository = personalRecordRepository;
+        this.personalRecordMapper = personalRecordMapper;
     }
 
     private record PrCandidate(
@@ -444,28 +447,10 @@ public class PersonalRecordService {
         );
     }
 
-    private PersonalRecordResponse toResponse(PersonalRecord record) {
-        Exercise exercise = record.getExercise();
-
-        return new PersonalRecordResponse(
-                record.getId(),
-                exercise.getId(),
-                exercise.getName(),
-                exercise.getExerciseType(),
-                record.getRecordType(),
-                record.getRecordValue(),
-                record.getWorkout().getId(),
-                record.getWorkoutSet() != null
-                        ? record.getWorkoutSet().getId()
-                        : null,
-                record.getAchievedAt()
-        );
-    }
-
     public List<PersonalRecordResponse> getUserRecords(UUID userId) {
         return personalRecordRepository.findByUser_Id(userId)
                 .stream()
-                .map(this::toResponse)
+                .map(personalRecordMapper::toResponse)
                 .toList();
     }
 
@@ -476,7 +461,7 @@ public class PersonalRecordService {
         return personalRecordRepository
                 .findByUser_IdAndExercise_Id(userId, exerciseId)
                 .stream()
-                .map(this::toResponse)
+                .map(personalRecordMapper::toResponse)
                 .toList();
     }
 }
